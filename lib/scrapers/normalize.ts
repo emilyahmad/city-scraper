@@ -14,13 +14,16 @@ export function normalize(raw: RawEvent): EventItem | null {
 
   const end = raw.endAt ? new Date(raw.endAt) : null;
   const validEnd = end && end > start ? end : new Date(start.getTime() + DEFAULT_DURATION_MS);
-  const category = categorize(raw.title, raw.description, raw.sourceCategories);
+  const categories = categorize(raw.title, raw.description, raw.sourceCategories);
+  const category = categories[0];
 
   return {
     id: `${raw.source}-${raw.sourceId}`,
     title: raw.title.trim(),
     description: raw.description,
     category,
+    categories,
+    sourceTags: raw.sourceCategories,
     venue: raw.venue,
     neighborhood: raw.neighborhood,
     latitude: raw.latitude,

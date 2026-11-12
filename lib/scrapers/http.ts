@@ -1,3 +1,5 @@
+import type { RawEvent } from '@/lib/scrapers/types';
+
 const TIMEOUT_MS = 10_000;
 const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
@@ -18,11 +20,11 @@ export const fetchText = async (url: string) => (await request(url, 'text/html')
 export const fetchJson = async <T>(url: string, headers?: Record<string, string>): Promise<T> =>
   (await request(url, 'application/json', { headers })).json();
 
-export const postJson = async <T>(url: string, body: unknown): Promise<T> =>
+export const postJson = async <T>(url: string, body: unknown, headers?: Record<string, string>): Promise<T> =>
   (
     await request(url, 'application/json', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
     })
   ).json();
@@ -43,6 +45,18 @@ export async function mapLimited<T, R>(items: T[], limit: number, task: (item: T
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return results;
+}
+
+// Runs a source's general search (keyword null) plus one per interest keyword, `limit` at a time. Searches overlap, so
+// repeats are dropped. Throws only when every search fails, since that means the source is broken, not that it's empty.
+export async function searchAll(keywords: (string | null)[], limit: number, search: (keyword: string | null) => Promise<RawEvent[]>) {
+  const results = await mapLimited(keywords, limit, search);
+  if (results.every((result) => result.status === 'rejected')) throw (results[0] as PromiseRejectedResult).reason;
+  const byId = new Map<string, RawEvent>();
+  for (const result of results) {
+    if (result.status === 'fulfilled') for (const event of result.value) if (!byId.has(event.sourceId)) byId.set(event.sourceId, event);
+  }
+  return [...byId.values()];
 }
 
 // Reads a `window.NAME = {...};` assignment. Other code can follow it in the same <script>,

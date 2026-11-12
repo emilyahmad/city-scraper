@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AdminModal } from '@/components/AdminModal';
 import { EditNameModal } from '@/components/EditNameModal';
 import { EditPreferencesModal } from '@/components/EditPreferencesModal';
 import { ProfileCard } from '@/components/ProfileCard';
@@ -17,6 +18,7 @@ export default function SettingsScreen() {
   const [activeForm, setActiveForm] = useState<PreferenceFormId>('location');
   const [modalVisible, setModalVisible] = useState(false);
   const [nameModalVisible, setNameModalVisible] = useState(false);
+  const [adminModalVisible, setAdminModalVisible] = useState(false);
   const name = useProfileStore((state) => state.name);
   const signOut = useAuthStore((state) => state.signOut);
 
@@ -38,9 +40,14 @@ export default function SettingsScreen() {
         <Pressable className="settings-screen__sign-out" onPress={signOut}>
           <Text className="settings-screen__sign-out-label">Sign out</Text>
         </Pressable>
+        {/* Testing only: see and delete the accounts saved on this device */}
+        <Pressable className="settings-screen__admin" onPress={() => setAdminModalVisible(true)}>
+          <Text className="settings-screen__admin-label">Admin</Text>
+        </Pressable>
       </ScrollView>
       <EditPreferencesModal visible={modalVisible} formId={activeForm} onClose={() => setModalVisible(false)} />
       <EditNameModal visible={nameModalVisible} onClose={() => setNameModalVisible(false)} />
+      <AdminModal visible={adminModalVisible} onClose={() => setAdminModalVisible(false)} />
     </View>
   );
 }

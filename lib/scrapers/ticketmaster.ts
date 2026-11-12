@@ -1,10 +1,14 @@
-import { fetchJson, stripHtml, zonedToIso } from '@/lib/scrapers/http';
+import { fetchJson, searchAll, stripHtml, zonedToIso } from '@/lib/scrapers/http';
 import type { RawEvent, Scraper } from '@/lib/scrapers/types';
 
 // Official Discovery API: https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/
 const API = 'https://app.ticketmaster.com/discovery/v2/events.json';
 const PAGE_SIZE = 100;
 const MAX_PAGES = 2;
+// Interest searches get one smaller page each. The API allows 5 requests a second.
+const MAX_INTEREST_SEARCHES = 3;
+const INTEREST_PAGE_SIZE = 50;
+const CONCURRENCY = 2;
 
 type TicketmasterEvent = {
   id: string;
@@ -70,30 +74,37 @@ function toRawEvent(event: TicketmasterEvent, startAt: string): RawEvent {
   };
 }
 
-export const fetchTicketmaster: Scraper = async ({ latitude, longitude, radiusMiles, from, to }) => {
+export const fetchTicketmaster: Scraper = async ({ latitude, longitude, radiusMiles, interests, from, to }) => {
   // Server-only secret: no EXPO_PUBLIC_ prefix, so it's never bundled into the app
   const apiKey = process.env.TICKETMASTER_API_KEY;
   if (!apiKey) throw new Error('TICKETMASTER_API_KEY is not set');
 
-  const events: RawEvent[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const params = new URLSearchParams({
-      apikey: apiKey,
-      latlong: `${latitude},${longitude}`,
-      radius: String(Math.ceil(radiusMiles)),
-      unit: 'miles',
-      startDateTime: apiDate(from),
-      endDateTime: apiDate(to),
-      size: String(PAGE_SIZE),
-      page: String(page),
-      sort: 'date,asc',
-    });
-    const data = await fetchJson<TicketmasterPage>(`${API}?${params}`);
-    for (const event of data._embedded?.events ?? []) {
-      const startAt = startOf(event);
-      if (startAt && event.dates.status?.code !== 'cancelled') events.push(toRawEvent(event, startAt));
+  // The general feed, or a full-text search for one interest
+  const search = async (keyword: string | null) => {
+    const events: RawEvent[] = [];
+    const pages = keyword ? 1 : MAX_PAGES;
+    for (let page = 0; page < pages; page++) {
+      const params = new URLSearchParams({
+        apikey: apiKey,
+        latlong: `${latitude},${longitude}`,
+        radius: String(Math.ceil(radiusMiles)),
+        unit: 'miles',
+        startDateTime: apiDate(from),
+        endDateTime: apiDate(to),
+        size: String(keyword ? INTEREST_PAGE_SIZE : PAGE_SIZE),
+        page: String(page),
+        sort: keyword ? 'relevance,desc' : 'date,asc',
+      });
+      if (keyword) params.set('keyword', keyword);
+      const data = await fetchJson<TicketmasterPage>(`${API}?${params}`);
+      for (const event of data._embedded?.events ?? []) {
+        const startAt = startOf(event);
+        if (startAt && event.dates.status?.code !== 'cancelled') events.push(toRawEvent(event, startAt));
+      }
+      if (page + 1 >= data.page.totalPages) break;
     }
-    if (page + 1 >= data.page.totalPages) break;
-  }
-  return events;
+    return events;
+  };
+
+  return searchAll([null, ...interests.slice(0, MAX_INTEREST_SEARCHES)], CONCURRENCY, search);
 };

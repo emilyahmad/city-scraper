@@ -4,6 +4,8 @@ export type CitySuggestion = {
   label: string;
   /** Secondary line, e.g. "Village · New York, US" */
   detail: string;
+  /** For an address: the place it belongs to, used to fill in the city */
+  place?: { city: string; region?: string; countryCode?: string };
 };
 
 export type Coordinates = { latitude: number; longitude: number };
@@ -48,17 +50,30 @@ async function fetchResults(name: string, count: number, signal?: AbortSignal): 
 // Open-Meteo's geocoder is free, needs no API key and tolerates small typos.
 export async function searchCities(query: string, signal?: AbortSignal): Promise<CitySuggestion[]> {
   const results = await fetchResults(query, MAX_RESULTS, signal);
+  return results.map(toSuggestion);
+}
 
-  return results.map((result) => {
-    const region = result.admin1 ?? result.country_code ?? '';
-    return {
-      id: result.id,
-      label: region ? `${result.name}, ${region}` : result.name,
-      detail: [FEATURE_LABELS[result.feature_code ?? ''] ?? 'City', [result.admin1, result.country_code].filter(Boolean).join(', ')]
-        .filter(Boolean)
-        .join(' · '),
-    };
-  });
+function toSuggestion(result: GeocodingResult): CitySuggestion {
+  const region = result.admin1 ?? result.country_code ?? '';
+  return {
+    id: result.id,
+    label: region ? `${result.name}, ${region}` : result.name,
+    detail: [FEATURE_LABELS[result.feature_code ?? ''] ?? 'City', [result.admin1, result.country_code].filter(Boolean).join(', ')]
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
+
+// The city suggestion for a place known from elsewhere (e.g. a picked address), so it's saved in the same
+// format as one tapped in the city list. Same-named places are told apart by region and country.
+export async function findCity(name: string, region?: string, countryCode?: string): Promise<CitySuggestion | null> {
+  const results = await fetchResults(name, 10);
+  const same = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+  const match =
+    results.find((result) => same(result.admin1, region) && same(result.country_code, countryCode)) ??
+    results.find((result) => same(result.country_code, countryCode)) ??
+    (countryCode ? undefined : results[0]);
+  return match ? toSuggestion(match) : null;
 }
 
 // Turns a saved location like "Greenport, New York" or "New York, NY" into coordinates.

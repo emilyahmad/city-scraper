@@ -5,6 +5,7 @@ import { fetchMeetup } from '@/lib/scrapers/meetup';
 import { normalize } from '@/lib/scrapers/normalize';
 import { fetchNycParks } from '@/lib/scrapers/nycparks';
 import { fetchPredictHq } from '@/lib/scrapers/predicthq';
+import { fetchResidentAdvisor } from '@/lib/scrapers/residentadvisor';
 import { fetchSeatGeek } from '@/lib/scrapers/seatgeek';
 import { fetchTicketmaster } from '@/lib/scrapers/ticketmaster';
 import type { Scraper, SourceQuery } from '@/lib/scrapers/types';
@@ -14,7 +15,10 @@ import type { EventItem, EventSource } from '@/types/events';
 export type SourceStatus = { source: EventSource; ok: boolean; count: number; error?: string; skipped?: boolean };
 
 const CACHE_MS = 30 * 60 * 1000;
-// Eventbrite and NYC Parks only have New York data, so they only help near NYC
+// Part of every cache key. Bump it when normalize changes the EventItem shape, so the dev server's cache (which outlives
+// code reloads) doesn't hand old events to new ranking code.
+const CACHE_VERSION = 2;
+// Eventbrite, NYC Parks and Resident Advisor are only scraped for New York, so they only help near NYC
 const NYC = { latitude: 40.7128, longitude: -74.006 };
 const NYC_RANGE_MILES = 40;
 
@@ -28,17 +32,21 @@ type Source = {
   cacheKey: (query: SourceQuery) => string;
 };
 
+// Sources search for at most the first 5 interests (sent most specific first, see bySpecificity)
 const interestKey = ({ interests }: SourceQuery) => interests.slice(0, 5).join('|').toLowerCase();
 const areaKey = ({ latitude, longitude, radiusMiles }: SourceQuery) => `${latitude.toFixed(2)},${longitude.toFixed(2)},${radiusMiles}`;
 
+const areaInterestKey = (query: SourceQuery) => `${areaKey(query)}|${interestKey(query)}`;
+
 const SOURCES: Source[] = [
   { source: 'luma', scrape: fetchLuma, nycOnly: false, cacheKey: areaKey },
-  { source: 'meetup', scrape: fetchMeetup, nycOnly: false, cacheKey: (query) => `${areaKey(query)}|${interestKey(query)}` },
+  { source: 'meetup', scrape: fetchMeetup, nycOnly: false, cacheKey: areaInterestKey },
   { source: 'eventbrite', scrape: fetchEventbrite, nycOnly: true, cacheKey: interestKey },
   { source: 'nycparks', scrape: fetchNycParks, nycOnly: true, cacheKey: () => 'nyc' },
-  { source: 'ticketmaster', scrape: fetchTicketmaster, nycOnly: false, requiresEnv: 'TICKETMASTER_API_KEY', cacheKey: areaKey },
-  { source: 'seatgeek', scrape: fetchSeatGeek, nycOnly: false, requiresEnv: 'SEATGEEK_CLIENT_ID', cacheKey: areaKey },
-  { source: 'predicthq', scrape: fetchPredictHq, nycOnly: false, requiresEnv: 'PREDICTHQ_TOKEN', cacheKey: areaKey },
+  { source: 'residentadvisor', scrape: fetchResidentAdvisor, nycOnly: true, cacheKey: () => 'nyc' },
+  { source: 'ticketmaster', scrape: fetchTicketmaster, nycOnly: false, requiresEnv: 'TICKETMASTER_API_KEY', cacheKey: areaInterestKey },
+  { source: 'seatgeek', scrape: fetchSeatGeek, nycOnly: false, requiresEnv: 'SEATGEEK_CLIENT_ID', cacheKey: areaInterestKey },
+  { source: 'predicthq', scrape: fetchPredictHq, nycOnly: false, requiresEnv: 'PREDICTHQ_TOKEN', cacheKey: areaInterestKey },
 ];
 
 type CacheEntry = { at: number; events: Promise<EventItem[]> };
@@ -49,7 +57,7 @@ const store = globalThis as typeof globalThis & { __eventsCache?: Map<string, Ca
 const cache = (store.__eventsCache ??= new Map());
 
 function scrapeCached({ source, scrape, cacheKey }: Source, query: SourceQuery) {
-  const key = `${source}:${cacheKey(query)}`;
+  const key = `v${CACHE_VERSION}:${source}:${cacheKey(query)}`;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.events;
 

@@ -27,6 +27,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { AboutFields } from "@/components/AboutFields";
 import { DayPicker } from "@/components/DayPicker";
 import { DistanceSlider } from "@/components/DistanceSlider";
 import { CitySuggestions } from "@/components/CitySuggestions";
@@ -34,9 +35,12 @@ import { EditableField } from "@/components/EditableField";
 import { InterestChips } from "@/components/InterestChips";
 import { TimeRangePicker } from "@/components/TimeRangePicker";
 import { images } from "@/constants/images";
+import { SHEET_SAVE_OVERLAP } from "@/constants/layout";
+import { useAddressSearch } from "@/hooks/useAddressSearch";
 import { useKeyboardHeight } from "@/hooks/useKeyboardHeight";
 import { usePressScale } from "@/hooks/usePressScale";
 import { PREFERENCE_FORMS } from "@/data/preferences";
+import { aboutError } from "@/lib/audience";
 import { hasEmptySlotDays } from "@/lib/times";
 import { usePreferencesStore } from "@/store/preferences";
 import type { PreferenceFormId, PreferenceValues } from "@/types/preferences";
@@ -171,6 +175,7 @@ export function EditPreferencesModal({
         >
           <GestureDetector gesture={swipeDown}>
             <Animated.View
+              className="edit-modal__panel"
               style={[
                 sheetStyle,
                 // Never taller than the space above the keyboard, so the top of the sheet can't slide off screen.
@@ -216,10 +221,15 @@ function EditPreferencesSheet({
   const saved = usePreferencesStore((state) => state.values);
   const setValues = usePreferencesStore((state) => state.setValues);
   const [draft, setDraft] = useState<PreferenceValues>(saved);
-  // What the user has typed into the location field. Picking a suggestion changes the draft but not this, so the list stays put.
-  const [locationQuery, setLocationQuery] = useState<string | null>(null);
-  // The suggestion the user last tapped.
+  // What the user last typed, and in which field (the city or the optional address). Picking a suggestion changes the
+  // draft but not this, so the list stays put. The list below the slider belongs to whichever field was typed in last.
+  const [locationQuery, setLocationQuery] = useState<{
+    field: "location" | "address";
+    text: string;
+  } | null>(null);
+  // The suggestions the user last tapped.
   const [pickedLocation, setPickedLocation] = useState<string | null>(null);
+  const [pickedAddress, setPickedAddress] = useState<string | null>(null);
   const showCitySuggestions = formId === "location" && locationQuery !== null;
   // Days, times and distance are edited with their own pickers instead of text fields.
   const fields = form.fields.filter(
@@ -242,11 +252,29 @@ function EditPreferencesSheet({
       draft.location.trim() &&
       (draft.location === saved.location || draft.location === pickedLocation)
     );
+  // The address is optional, but a typed one has to be the saved one or picked from the suggestions too.
+  // Closing just discards it, so it never blocks closing.
+  const addressInvalid =
+    formId === "location" &&
+    draft.address.trim() !== "" &&
+    draft.address !== saved.address &&
+    draft.address !== pickedAddress;
+  // Address suggestions favor streets in the chosen city, once it's a valid one.
+  const addressSearch = useAddressSearch(
+    formId === "location" && !locationInvalid ? draft.location : "",
+  );
   // Availability needs at least one day, and the sheet can't be closed without one.
   const needsDays =
     formId === "availability" &&
     (!draft.days.trim() || hasEmptySlotDays(draft.times));
-  const saveDisabled = needsInterests || needsDays || locationInvalid;
+  // Age and gender are required, but closing is allowed: users who onboarded before they existed can leave them blank.
+  const aboutBlocker = formId === "about" ? aboutError(draft) : null;
+  const saveDisabled =
+    needsInterests ||
+    needsDays ||
+    locationInvalid ||
+    addressInvalid ||
+    aboutBlocker !== null;
   // Closing discards the draft, so it is refused when that would leave no valid location behind.
   const closeBlocked =
     needsDays || (locationInvalid && (needsLocation || !saved.location.trim()));
@@ -280,7 +308,10 @@ function EditPreferencesSheet({
   // A missing required value also shows the button, even when nothing changed (e.g. the saved location is already empty).
   // Tapping a suggestion also shows it, even if that is the city already saved, so the choice can be confirmed.
   const showSave =
-    hasChanges || saveDisabled || draft.location === pickedLocation;
+    hasChanges ||
+    saveDisabled ||
+    draft.location === pickedLocation ||
+    draft.address === pickedAddress;
   // Bumped on every save so the availability pickers can close their open time wheel.
   const [saveCount, setSaveCount] = useState(0);
   const saveOpacity = useSharedValue(0);
@@ -297,6 +328,19 @@ function EditPreferencesSheet({
     Keyboard.dismiss();
     setLocationQuery(null);
     setPickedLocation(null);
+    setPickedAddress(null);
+  };
+
+  // Picking an address before a city fills the city in from that address, as if its suggestion were tapped.
+  const fillCityFrom = async (place: {
+    city: string;
+    region?: string;
+    countryCode?: string;
+  }) => {
+    const city = await addressSearch.cityFor(place);
+    if (!city) return;
+    setPickedLocation(city);
+    setDraft((current) => ({ ...current, location: city }));
   };
 
   const saveButton = (
@@ -315,15 +359,19 @@ function EditPreferencesSheet({
         {...savePress}
       >
         <Text className="edit-modal__save-label">
-          {needsInterests
-            ? "No interests selected"
-            : needsDays
-              ? "No time selected"
-              : needsLocation
-                ? "No location selected"
-                : locationInvalid
-                  ? "Select a suggested city"
-                  : "Save Changes"}
+          {aboutBlocker
+            ? aboutBlocker
+            : needsInterests
+              ? "No interests selected"
+              : needsDays
+                ? "No time selected"
+                : needsLocation
+                  ? "No location selected"
+                  : locationInvalid
+                    ? "Select a suggested city"
+                    : addressInvalid
+                      ? "Select a suggested address"
+                      : "Save Changes"}
         </Text>
       </Pressable>
     </Animated.View>
@@ -358,6 +406,25 @@ function EditPreferencesSheet({
             setDraft((current) => ({ ...current, interests }))
           }
         />
+      ) : formId === "about" ? (
+        // Scrolls (and reports its offset to the swipe-to-close, like availability) once the keyboard leaves too little room.
+        // Like the interests grid, it runs under the save button to the sheet's edge, so fields aren't cut off above the button.
+        <AnimatedScrollView
+          className="mt-6"
+          style={{ flexShrink: 1, marginBottom: -SHEET_SAVE_OVERLAP }}
+          contentContainerStyle={{ paddingBottom: SHEET_SAVE_OVERLAP }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={onAvailabilityScroll}
+        >
+          <AboutFields
+            values={draft}
+            onChange={(values) =>
+              setDraft((current) => ({ ...current, ...values }))
+            }
+          />
+        </AnimatedScrollView>
       ) : (
         <>
           {formId === "availability" ? (
@@ -405,8 +472,15 @@ function EditPreferencesSheet({
                   field={field}
                   value={draft[field.key]}
                   isLast={index === fields.length - 1}
+                  // Long addresses wrap, growing the row
+                  multiline={field.key === "address"}
                   onChange={(value) => {
-                    if (field.key === "location") setLocationQuery(value);
+                    if (field.key === "location") {
+                      addressSearch.markCityEdited();
+                      setLocationQuery({ field: "location", text: value });
+                    }
+                    if (field.key === "address")
+                      setLocationQuery({ field: "address", text: value });
                     setDraft((current) => ({ ...current, [field.key]: value }));
                   }}
                 />
@@ -423,9 +497,28 @@ function EditPreferencesSheet({
           ) : null}
         </>
       )}
-      {showCitySuggestions ? (
+      {showCitySuggestions && locationQuery.field === "address" ? (
         <CitySuggestions
-          query={locationQuery ?? ""}
+          // Remounts per field so one field's suggestions never flash under the other
+          key="address"
+          query={locationQuery.text}
+          selected={draft.address}
+          scrollOffset={scrollOffset}
+          fill={expanded}
+          search={addressSearch.search}
+          onSelect={(address, suggestion) => {
+            Keyboard.dismiss();
+            setPickedAddress(address);
+            setDraft((current) => ({ ...current, address }));
+            if (locationInvalid && suggestion.place)
+              fillCityFrom(suggestion.place);
+          }}
+        >
+          {saveButton}
+        </CitySuggestions>
+      ) : showCitySuggestions ? (
+        <CitySuggestions
+          query={locationQuery.text}
           selected={draft.location}
           scrollOffset={scrollOffset}
           fill={expanded}

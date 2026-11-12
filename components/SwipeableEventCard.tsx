@@ -12,6 +12,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { EventCard } from '@/components/EventCard';
+import { CONTENT_MAX_WIDTH } from '@/constants/layout';
 import type { EventItem } from '@/types/events';
 
 type SwipeableEventCardProps = {
@@ -22,6 +23,8 @@ type SwipeableEventCardProps = {
   onPress?: () => void;
   // -1..1 drag progress, drives the screen backdrop
   swipeProgress?: SharedValue<number>;
+  // Lets a mostly vertical drag scroll the list instead of swiping. Always on for left-only cards.
+  inScrollView?: boolean;
 };
 
 // Kept low so the stack can be swiped through quickly: a short flick commits, and the card
@@ -35,11 +38,12 @@ const LEFT_ONLY_THRESHOLD_RATIO = 0.12;
 const ARCHIVE_GAP = 10;
 const ARCHIVE_ICON_SIZE = 28;
 
-export function SwipeableEventCard({ event, onSwipeRight, onSwipeLeft, onPress, swipeProgress }: SwipeableEventCardProps) {
+export function SwipeableEventCard({ event, onSwipeRight, onSwipeLeft, onPress, swipeProgress, inScrollView }: SwipeableEventCardProps) {
   const { width } = useWindowDimensions();
   const translateX = useSharedValue(0);
   const canSwipeRight = !!onSwipeRight;
-  const threshold = width * (canSwipeRight ? 0.22 : LEFT_ONLY_THRESHOLD_RATIO);
+  // Cards stop growing past CONTENT_MAX_WIDTH, so wide screens don't need a longer drag
+  const threshold = Math.min(width, CONTENT_MAX_WIDTH) * (canSwipeRight ? 0.22 : LEFT_ONLY_THRESHOLD_RATIO);
   const flingVelocity = canSwipeRight ? FLING_VELOCITY : LEFT_ONLY_FLING_VELOCITY;
   const exitMs = canSwipeRight ? EXIT_MS : LEFT_ONLY_EXIT_MS;
 
@@ -68,8 +72,8 @@ export function SwipeableEventCard({ event, onSwipeRight, onSwipeLeft, onPress, 
         swipeProgress?.set(withTiming(0, { duration: 200 }));
       }
     });
-  // Left-only cards live in a scroll view, so a mostly vertical drag should scroll instead
-  if (!canSwipeRight) pan.failOffsetY([-15, 15]);
+  // Cards in a scroll view (left-only ones always are) let a mostly vertical drag scroll instead
+  if (!canSwipeRight || inScrollView) pan.failOffsetY([-15, 15]);
 
   const tap =Gesture.Tap().onEnd((_e, success) => {
     if (success && onPress) scheduleOnRN(onPress);

@@ -1,10 +1,25 @@
 import type { PreferenceForm, PreferenceFormId } from '@/types/preferences';
 
 export const PREFERENCE_FORMS: Record<PreferenceFormId, PreferenceForm> = {
+  about: {
+    title: 'About You',
+    subtitle: 'Helps match events to your age group and communities',
+    // Gender has no text field (it's picked from GENDER_OPTIONS), but is listed so the sheet notices changes to it.
+    fields: [
+      { key: 'age', label: 'Age', placeholder: 'Required', keyboardType: 'numeric' },
+      { key: 'gender', label: 'Gender', placeholder: 'Required' },
+      { key: 'culture', label: 'Culture', placeholder: 'American' },
+      { key: 'school', label: 'School', placeholder: 'High School' },
+      { key: 'university', label: 'University', placeholder: 'NYU' },
+      { key: 'company', label: 'Company', placeholder: 'Apple' },
+    ],
+  },
   location: {
     title: 'Location & Distance',
     subtitle: 'Where you live and a commutable distance for events',
     fields: [
+      // Optional. Listed first, since picking one fills in the city.
+      { key: 'address', label: 'Address', placeholder: 'Optional' },
       { key: 'location', label: 'Location', placeholder: 'Enter a city' },
       { key: 'distance', label: 'Distance (miles)', placeholder: '5' },
     ],
@@ -19,10 +34,15 @@ export const PREFERENCE_FORMS: Record<PreferenceFormId, PreferenceForm> = {
   },
   interests: {
     title: 'Interests',
-    subtitle: 'Tap the topics you want to see events for',
+    subtitle: 'Tap or search for the topics you want to see events for',
     fields: [{ key: 'interests', label: 'Interests', placeholder: 'Music, Food, Outdoors' }],
   },
 };
+
+export const GENDER_OPTIONS = ['Woman', 'Man', 'Non-binary', 'Prefer not to say'];
+
+export const AGE_MIN = 13;
+export const AGE_MAX = 120;
 
 export const DISTANCE_MIN = 5;
 export const DISTANCE_MAX = 30;
@@ -81,3 +101,8 @@ export const RELATED_INTERESTS: Record<string, string[]> = {
   'Stand-up': ['Comedy Cellar Shows', 'Open Mics'],
   Meditation: ['Breathwork', 'Mindfulness'],
 };
+
+/** Every interest the app knows about, for the interest search: the main options plus all their related interests */
+export const ALL_INTERESTS = [
+  ...new Set([...INTEREST_OPTIONS, ...Object.keys(RELATED_INTERESTS), ...Object.values(RELATED_INTERESTS).flat()]),
+];

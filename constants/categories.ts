@@ -38,4 +38,5 @@ export const SOURCE_LABELS: Record<EventSource, string> = {
   seatgeek: 'SeatGeek',
   predicthq: 'PredictHQ',
   nycparks: 'NYC Parks',
+  residentadvisor: 'Resident Advisor',
 };

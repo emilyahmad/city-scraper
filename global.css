@@ -19,8 +19,10 @@
   @apply flex-1 bg-black;
 }
 
+/* Widths below are capped and centered so tablets, desktop browsers and split-screen windows get a readable column.
+   Keep the pixel values in sync with constants/layout.ts. */
 .tab-screen__content {
-  @apply flex-grow px-5 pb-36 pt-4;
+  @apply w-full max-w-[640px] flex-grow self-center px-5 pb-36 pt-4;
 }
 
 .tab-screen__title {
@@ -144,7 +146,7 @@
 }
 
 .event-detail__card {
-  @apply mt-24 flex-1 rounded-t-[32px] bg-[#1c1c1e];
+  @apply mt-24 w-full max-w-[640px] flex-1 self-center rounded-t-[32px] bg-[#1c1c1e];
 }
 
 .event-detail__content {
@@ -238,11 +240,48 @@
 }
 
 .discover-screen__header {
-  @apply px-5 pt-4;
+  @apply w-full max-w-[640px] self-center px-5 pt-4;
 }
 
+/* Search bar and results, drawn above the header and card stack */
+.discover-screen__search-layer {
+  @apply absolute inset-0;
+}
+
+/* Search bar that takes the header's place while it's hidden */
+.discover-screen__search {
+  @apply absolute left-0 right-0 items-center px-5 pt-4;
+}
+
+.map-search {
+  @apply h-12 w-full max-w-[420px] flex-row items-center gap-2 rounded-full bg-[#222324] px-4;
+}
+
+.map-search__input {
+  /* Same as .interest-search__input: full height and no line height so iOS centers typed text */
+  @apply h-12 flex-1 py-0 text-[16px] text-white;
+}
+
+/* Search results: a black page over the map, under the search bar */
+.search-results {
+  @apply absolute inset-0 bg-black;
+}
+
+.search-results__content {
+  @apply w-full max-w-[640px] self-center px-5;
+}
+
+.search-results__item {
+  @apply mb-4;
+}
+
+.search-results__hint {
+  @apply mt-4 text-center text-base text-neutral-500;
+}
+
+/* The card stack stays phone-sized on wide screens */
 .discover-screen__body {
-  @apply px-8;
+  @apply w-full max-w-[480px] self-center px-8;
 }
 
 .map-placeholder {
@@ -258,6 +297,14 @@
   @apply mt-4;
 }
 
+.pinned-group__heading {
+  @apply mt-8;
+}
+
+.pinned-group__title {
+  @apply px-2 text-lg font-bold text-neutral-400;
+}
+
 /* Settings screen */
 .settings-screen {
   @apply flex-1 bg-black;
@@ -265,6 +312,14 @@
 
 .settings-screen__sign-out {
   @apply mt-6 h-14 items-center justify-center rounded-2xl bg-[#222324] active:opacity-60;
+}
+
+.settings-screen__admin {
+  @apply mt-3 h-14 items-center justify-center rounded-2xl bg-[#222324] active:opacity-60;
+}
+
+.settings-screen__admin-label {
+  @apply text-base font-semibold text-neutral-300;
 }
 
 .settings-screen__sign-out-label {
@@ -330,7 +385,8 @@
 
 /* Floating tab bar */
 .floating-tab-bar {
-  @apply absolute inset-x-6 flex-row rounded-full border border-[#2f2f2f] bg-[#1d1d1d] p-1 shadow-lg;
+  /* Left and right are set inline so it centers at a max width */
+  @apply absolute flex-row rounded-full border border-[#2f2f2f] bg-[#1d1d1d] p-1 shadow-lg;
 }
 
 .floating-tab-bar--translucent {
@@ -379,6 +435,11 @@
   @apply flex-1 bg-black/60;
 }
 
+/* Wraps a sheet so it stays a centered panel on wide screens */
+.edit-modal__panel {
+  @apply w-full max-w-[600px] self-center;
+}
+
 .edit-modal__sheet {
   @apply rounded-t-[32px] bg-[#1c1c1e] px-5 pb-10 pt-3;
 }
@@ -415,9 +476,42 @@
   @apply text-base font-semibold text-white;
 }
 
+/* Admin modal (testing only) */
+.admin-modal__list {
+  @apply mt-6 max-h-[420px];
+}
+
+.admin-modal__empty {
+  @apply mt-6 text-center text-base text-neutral-500;
+}
+
+.admin-modal__initial {
+  @apply text-sm font-bold text-white;
+}
+
+.admin-modal__info {
+  @apply flex-1 py-2.5 pr-3;
+}
+
+.admin-modal__status {
+  @apply mt-0.5 text-sm text-neutral-500;
+}
+
+.admin-modal__delete {
+  @apply h-9 min-w-9 items-center justify-center rounded-full px-2 active:opacity-60;
+}
+
+.admin-modal__delete--confirm {
+  @apply bg-red-500 px-4;
+}
+
+.admin-modal__delete-label {
+  @apply text-sm font-semibold text-white;
+}
+
 /* Interest chips */
 .interest-chips {
-  @apply -mx-3 mt-6;
+  @apply -mx-3 mt-4;
 }
 
 /* The scroll view extends into the sheet's side padding so its scroll bar sits clear of the chips. */
@@ -437,6 +531,33 @@
   @apply text-base font-medium text-white;
 }
 
+/* About You form: shared by the quiz step and the settings sheet */
+.about-fields__label {
+  @apply mb-2 mt-6 px-2 text-base font-semibold text-neutral-400;
+}
+
+.about-fields__choices {
+  @apply flex-row flex-wrap gap-2;
+}
+
+/* Interest search, above the chip grid */
+.interest-search {
+  @apply mt-6 h-12 flex-row items-center gap-2 rounded-2xl bg-[#222324] px-4;
+}
+
+.interest-search__input {
+  /* Fills the bar's height with no line height, like .auth-screen__input, so iOS centers typed text the same as the placeholder */
+  @apply h-12 flex-1 py-0 text-[16px] text-white;
+}
+
+.interest-chip--add {
+  @apply border border-dashed border-violet-500 bg-transparent;
+}
+
+.interest-chips__empty {
+  @apply w-full py-2 text-center text-sm text-neutral-500;
+}
+
 /* Editable field */
 .editable-field {
   @apply pl-4;
@@ -451,12 +572,26 @@
 }
 
 .editable-field__label {
-  @apply text-base font-medium text-white;
+  /* Matches the input's 16px. NativeWind renders rem at 14px, so text-base here would come out smaller than the value beside it. */
+  @apply text-[16px] font-medium text-white;
 }
 
 .editable-field__input {
-  /* iOS pushes text to the bottom of a TextInput line box taller than the font, so the line height matches the font size (text-base's 24px line height would drop the value below the label). */
-  @apply ml-10 mr-3 h-6 flex-1 py-0 text-right text-[16px] leading-none text-neutral-400;
+  /* No line height and the row's full height: on iOS any lineHeight shifts typed text off center (the placeholder stays centered), while the native single-line field centers its text in the box. */
+  @apply ml-10 mr-3 h-14 flex-1 py-0 text-right text-[16px] text-neutral-400;
+}
+
+.editable-field__input--multiline {
+  /* Only as tall as its text: a multiline input top-aligns its text and placeholder inside its own box, so the box hugs
+     them and the row centers it like the label and icon. A fixed line height is safe here: the iOS centering shift
+     noted above only affects single-line inputs. */
+  @apply h-auto py-0 leading-[20px];
+}
+
+.editable-field__body--multiline {
+  /* The row, not the text, takes the padding, so a wrapped value grows the whole row and pushes the ones below down.
+     One line still fits the 56px minimum, centered. */
+  @apply py-4;
 }
 
 /* Distance slider */
@@ -683,7 +818,7 @@
 /* Grows to fill the screen so the form sits in the middle, and scrolls once the keyboard shrinks the space. */
 /* Starts from the top; the screen adds padding so the hero sits in the upper-middle of the page */
 .auth-screen__content {
-  @apply flex-grow justify-start px-6;
+  @apply w-full max-w-[480px] flex-grow self-center justify-start px-6;
 }
 
 .auth-screen__hero {
@@ -699,8 +834,8 @@
 }
 
 .auth-screen__input {
-  /* Line height matches the font size so iOS doesn't push the text to the bottom of the box. */
-  @apply h-14 rounded-2xl bg-[#222324] px-4 py-0 text-[16px] leading-none text-white;
+  /* No line height: on iOS any lineHeight shifts typed text off center (the placeholder stays centered), while the native single-line field centers its text in the box. */
+  @apply h-14 rounded-2xl bg-[#222324] px-4 py-0 text-[16px] text-white;
 }
 
 .auth-screen__button {
@@ -720,16 +855,16 @@
   @apply flex-1 bg-black px-5;
 }
 
+.quiz-screen__column {
+  @apply w-full max-w-[560px] flex-1 self-center;
+}
+
 .quiz-screen__top {
   @apply mt-3 flex-row items-center justify-between;
 }
 
 .quiz-screen__back {
   @apply active:opacity-60;
-}
-
-.quiz-screen__back--hidden {
-  @apply opacity-0;
 }
 
 .quiz-screen__back-label {

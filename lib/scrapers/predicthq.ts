@@ -1,9 +1,13 @@
-import { fetchJson } from '@/lib/scrapers/http';
+import { fetchJson, searchAll } from '@/lib/scrapers/http';
 import type { RawEvent, Scraper } from '@/lib/scrapers/types';
 
 // PredictHQ Events API: https://docs.predicthq.com. A paid aggregator (with a free trial) covering many public events.
 const API = 'https://api.predicthq.com/v1/events/';
 const PAGE_SIZE = 100;
+// Interest searches get a smaller page each
+const MAX_INTEREST_SEARCHES = 3;
+const INTEREST_PAGE_SIZE = 50;
+const CONCURRENCY = 2;
 // Only categories people can attend; the API also has holidays, weather, outages and so on
 const CATEGORIES = 'concerts,performing-arts,community,expos,festivals,sports,conferences';
 
@@ -49,20 +53,26 @@ function toRawEvent(event: PredictHqEvent): RawEvent {
   };
 }
 
-export const fetchPredictHq: Scraper = async ({ latitude, longitude, radiusMiles, from, to }) => {
+export const fetchPredictHq: Scraper = async ({ latitude, longitude, radiusMiles, interests, from, to }) => {
   // Server-only secret
   const token = process.env.PREDICTHQ_TOKEN;
   if (!token) throw new Error('PREDICTHQ_TOKEN is not set');
 
-  const params = new URLSearchParams({
-    within: `${Math.ceil(radiusMiles)}mi@${latitude},${longitude}`,
-    'active.gte': day(from),
-    'active.lte': day(to),
-    category: CATEGORIES,
-    state: 'active',
-    sort: 'start',
-    limit: String(PAGE_SIZE),
-  });
-  const data = await fetchJson<PredictHqPage>(`${API}?${params}`, { Authorization: `Bearer ${token}` });
-  return data.results.map(toRawEvent);
+  // The general feed, or a full-text search for one interest
+  const search = async (keyword: string | null) => {
+    const params = new URLSearchParams({
+      within: `${Math.ceil(radiusMiles)}mi@${latitude},${longitude}`,
+      'active.gte': day(from),
+      'active.lte': day(to),
+      category: CATEGORIES,
+      state: 'active',
+      sort: keyword ? 'relevance' : 'start',
+      limit: String(keyword ? INTEREST_PAGE_SIZE : PAGE_SIZE),
+    });
+    if (keyword) params.set('q', keyword);
+    const data = await fetchJson<PredictHqPage>(`${API}?${params}`, { Authorization: `Bearer ${token}` });
+    return data.results.map(toRawEvent);
+  };
+
+  return searchAll([null, ...interests.slice(0, MAX_INTEREST_SEARCHES)], CONCURRENCY, search);
 };

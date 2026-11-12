@@ -10,7 +10,20 @@ type LastArchive = {
   wasPinned: boolean;
 };
 
+// One user's saved events
+type UserEvents = {
+  pinnedEvents: EventItem[];
+  archivedIds: string[];
+  hasNewPin: boolean;
+};
+
+const EMPTY_USER_EVENTS: UserEvents = { pinnedEvents: [], archivedIds: [], hasNewPin: false };
+
 type EventsState = {
+  // Who the top-level pinned/archived state belongs to; null when signed out or for data saved before per-user storage
+  userId: string | null;
+  // Saved events of users who aren't signed in, by user id
+  users: Record<string, UserEvents>;
   // Whole events, not ids, because the scraped feed changes and a pinned event may no longer be in it
   pinnedEvents: EventItem[];
   archivedIds: string[];
@@ -25,6 +38,10 @@ type EventsState = {
   archive: (event: EventItem) => void;
   undoArchive: () => void;
   clearLastArchive: () => void;
+  // Stashes the active user's events and loads another user's (null when signing out)
+  switchUser: (userId: string | null) => void;
+  // Testing only: deletes a signed-out user's saved events
+  removeUser: (userId: string) => void;
   // Testing only: bring every event back into the feed
   reset: () => void;
 };
@@ -32,6 +49,8 @@ type EventsState = {
 export const useEventsStore = create<EventsState>()(
   persist(
     (set) => ({
+      userId: null,
+      users: {},
       pinnedEvents: [],
       archivedIds: [],
       hasNewPin: false,
@@ -72,15 +91,43 @@ export const useEventsStore = create<EventsState>()(
           };
         }),
       clearLastArchive: () => set({ lastArchive: null }),
-      reset: () => set({ pinnedEvents: [], archivedIds: [], hasNewPin: false, lastArchive: null }),
+      switchUser: (userId) =>
+        set((state) => {
+          if (state.userId === userId) return state;
+          const current: UserEvents = {
+            pinnedEvents: state.pinnedEvents,
+            archivedIds: state.archivedIds,
+            hasNewPin: state.hasNewPin,
+          };
+          const users = state.userId ? { ...state.users, [state.userId]: current } : state.users;
+          // Unowned data (from before per-user storage) goes to the next user who has nothing saved
+          const next = userId ? (users[userId] ?? (state.userId === null ? current : EMPTY_USER_EVENTS)) : EMPTY_USER_EVENTS;
+          return { userId, users, ...next, lastArchive: null };
+        }),
+      removeUser: (userId) =>
+        set((state) => {
+          const { [userId]: _removed, ...users } = state.users;
+          return { users };
+        }),
+      reset: () => set({ ...EMPTY_USER_EVENTS, lastArchive: null }),
     }),
     {
       name: 'events',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ pinnedEvents, archivedIds, hasNewPin }) => ({ pinnedEvents, archivedIds, hasNewPin }),
-      // Version 0 stored ids of the old sample events, which no longer exist
-      version: 1,
-      migrate: () => ({ pinnedEvents: [], archivedIds: [], hasNewPin: false }),
+      partialize: ({ userId, users, pinnedEvents, archivedIds, hasNewPin }) => ({
+        userId,
+        users,
+        pinnedEvents,
+        archivedIds,
+        hasNewPin,
+      }),
+      // Version 0 stored ids of the old sample events, which no longer exist. v2 stores events per user;
+      // v1 data is left unowned so the next user to sign in claims it.
+      version: 2,
+      migrate: (persisted, version) => {
+        const kept = version < 1 ? EMPTY_USER_EVENTS : (persisted as UserEvents);
+        return { ...kept, userId: null, users: {} } as unknown as EventsState;
+      },
     },
   ),
 );

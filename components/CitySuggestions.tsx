@@ -11,19 +11,21 @@ type CitySuggestionsProps = {
   query: string;
   /** Label of the currently chosen city, which gets highlighted when it is in the list */
   selected: string;
-  onSelect: (label: string) => void;
+  onSelect: (label: string, suggestion: CitySuggestion) => void;
   /** Mirrors the list's scroll position so the sheet's swipe-to-close can tell when it is scrolled */
   scrollOffset: SharedValue<number>;
   /** Takes all the space the sheet has left (while editing) instead of sizing to its content */
   fill: boolean;
   /** Scrolls below the suggestions, e.g. the save button */
   children?: ReactNode;
+  /** Where suggestions come from; cities by default (e.g. `searchAddresses` for street addresses) */
+  search?: (query: string, signal: AbortSignal) => Promise<CitySuggestion[]>;
 };
 
 const DEBOUNCE_MS = 120;
 const MIN_QUERY_LENGTH = 1;
 
-export function CitySuggestions({ query, selected, onSelect, scrollOffset, fill, children }: CitySuggestionsProps) {
+export function CitySuggestions({ query, selected, onSelect, scrollOffset, fill, children, search = searchCities }: CitySuggestionsProps) {
   // Tracked on the UI thread so scrolling never waits on the JS thread.
   const onScroll = useAnimatedScrollHandler((event) => {
     scrollOffset.set(event.contentOffset.y);
@@ -35,7 +37,7 @@ export function CitySuggestions({ query, selected, onSelect, scrollOffset, fill,
     if (trimmed.length < MIN_QUERY_LENGTH) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      searchCities(trimmed, controller.signal)
+      search(trimmed, controller.signal)
         .then(setSuggestions)
         .catch(() => {
           // Offline or aborted: keep whatever is already shown.
@@ -45,7 +47,7 @@ export function CitySuggestions({ query, selected, onSelect, scrollOffset, fill,
       clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmed]);
+  }, [trimmed, search]);
 
   const hasSuggestions = trimmed.length >= MIN_QUERY_LENGTH && suggestions.length > 0;
 
@@ -81,7 +83,7 @@ export function CitySuggestions({ query, selected, onSelect, scrollOffset, fill,
               <Pressable
                 key={city.id}
                 className={isSelected ? 'city-suggestion city-suggestion--selected' : 'city-suggestion'}
-                onPress={() => onSelect(city.label)}
+                onPress={() => onSelect(city.label, city)}
               >
                 <View className={bodyClass}>
                   <Text className="city-suggestion__name" numberOfLines={1}>

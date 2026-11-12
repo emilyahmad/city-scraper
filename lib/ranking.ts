@@ -1,5 +1,6 @@
+import { type AudienceProfile, audienceFit } from '@/lib/audience';
 import { type Coordinates, distanceMiles } from '@/lib/cities';
-import { categoryForInterest, interestPattern } from '@/lib/categorize';
+import { type InterestMatcher, interestMatcher, matches } from '@/lib/categorize';
 import { parseRanges, type Time } from '@/lib/times';
 import type { EventItem } from '@/types/events';
 
@@ -14,7 +15,10 @@ export type RankingPreferences = {
   // Saved preference strings, e.g. "Fri, Sat, Sun" and "6:00 PM - 10:00 PM; Sat, Sun: 1:00 PM - 3:00 PM"
   days: string;
   times: string;
+  // Only events that clearly match one of these are shown
   interests: string[];
+  // Age, gender and communities: drops events explicitly not for the user, and nudges the order
+  audience: AudienceProfile;
   // End of the search window
   until: Date;
 };
@@ -66,15 +70,39 @@ function fitsAvailability(event: EventItem, slots: Slot[]) {
   );
 }
 
-// How well the event matches the user's interests: 1 for its category, 0.8 for a mention in the text, else 0
-function interestScore(event: EventItem, interests: string[]) {
-  const text = `${event.title}\n${event.description}`;
-  let best = 0;
-  for (const interest of interests) {
-    if (categoryForInterest(interest) === event.category) return 1;
-    if (interestPattern(interest).test(text)) best = 0.8;
-  }
-  return best;
+// How well one interest matches an event, from 0 to 1. The interest itself in the title beats a synonym, which beats a
+// mention in the description, which beats only sharing a broad category, so picking "Bouldering" favors bouldering over
+// every other fitness class.
+function matchStrength(event: EventItem, matcher: InterestMatcher): number {
+  const tags = event.sourceTags.join(' | ');
+  if (matches(matcher.name, event.title)) return 1;
+  if (matches(matcher.name, tags)) return 0.9;
+  if (matches(matcher.synonyms, event.title) || matches(matcher.synonyms, tags)) return 0.8;
+  const inCategory = matcher.category !== null && event.categories.includes(matcher.category);
+  const mainCategory = inCategory && event.category === matcher.category;
+  // A broad interest ("Music") is the category itself, so any event mainly in it fits. A secondary category can come from
+  // a stray word in the description (e.g. "runs every Sunday" → Running), so on its own it falls short of the cut.
+  if (matcher.broad && mainCategory) return 0.6;
+  if (matches(matcher.name, event.description)) return 0.5;
+  // Synonyms are looser ("run", "park", "game"), so one only in the description falls short of the cut too
+  if (matches(matcher.synonyms, event.description) || (matcher.broad && inCategory)) return 0.4;
+  // A niche ("Bouldering") only shares its category ("Fitness") with the event
+  if (inCategory) return mainCategory ? 0.3 : 0.2;
+  return 0;
+}
+
+// Each interest matched beyond the best one adds a little, so an event hitting two interests outranks one hitting one
+const EXTRA_MATCH_WEIGHT = 0.15;
+const MAX_INTEREST_SCORE = 1.5;
+// An event needs at least the interest's name in its description (or a synonym in its title or tags, or a broad interest
+// as its main category) to show.
+// Only sharing a niche interest's category isn't enough, so "Bouldering" doesn't bring in every fitness class.
+const MIN_INTEREST_SCORE = 0.5;
+
+function interestScore(event: EventItem, matchers: InterestMatcher[]) {
+  const strengths = matchers.map((matcher) => matchStrength(event, matcher)).sort((a, b) => b - a);
+  const [best = 0, ...rest] = strengths;
+  return Math.min(best + rest.reduce((sum, strength) => sum + strength * EXTRA_MATCH_WEIGHT, 0), MAX_INTEREST_SCORE);
 }
 
 // The same event is often listed on several sources. Keep the copy with the most details.
@@ -89,10 +117,12 @@ function dedupe(events: EventItem[]) {
   return [...byKey.values()];
 }
 
-// Drops events the user can't make (too far, past, outside their availability), then sorts the rest best-first
+// Drops events the user can't make (too far, past, outside their availability) or that aren't for them (e.g. 21+ when
+// they're 19, women-only when they're a man) or that don't match any of their interests. Sorts the rest best-first.
 export function rankEvents(events: EventItem[], prefs: RankingPreferences, now = new Date()): EventItem[] {
   const slots = availabilitySlots(prefs.days, prefs.times);
   const windowMs = prefs.until.getTime() - now.getTime();
+  const matchers = prefs.interests.map(interestMatcher);
 
   return dedupe(events)
     .map((event) => ({ ...event, distanceMiles: Math.round(distanceMiles(prefs.center, event) * 10) / 10 }))
@@ -100,11 +130,17 @@ export function rankEvents(events: EventItem[], prefs: RankingPreferences, now =
       const start = new Date(event.startAt);
       return start > now && start <= prefs.until && event.distanceMiles <= prefs.radiusMiles && fitsAvailability(event, slots);
     })
-    .map((event) => {
+    .map((event) => ({ event, audience: audienceFit(event, prefs.audience) }))
+    .filter(({ audience }) => !audience.excluded)
+    .map(({ event, audience }) => ({ event, audience, interest: interestScore(event, matchers) }))
+    // With no interests saved (the quiz requires one, so this shouldn't happen) nothing is filtered, rather than showing nothing
+    .filter(({ interest }) => !matchers.length || interest >= MIN_INTEREST_SCORE)
+    .map(({ event, audience, interest }) => {
       const soon = 1 - (new Date(event.startAt).getTime() - now.getTime()) / windowMs;
       const close = 1 - event.distanceMiles / prefs.radiusMiles;
-      // Interest matters most; events that match nothing still show, just after the matches
-      const score = interestScore(event, prefs.interests) * 100 + close * 30 + soon * 20 + (event.imageUrl ? 5 : 0);
+      // Interest matters most (up to 150, for matching several). The audience score (up to +60 for naming the user's
+      // school, company or culture) can lift a nearby event past a weaker match.
+      const score = interest * 100 + audience.score + close * 30 + soon * 20 + (event.imageUrl ? 5 : 0);
       return { event, score };
     })
     .sort((a, b) => b.score - a.score)

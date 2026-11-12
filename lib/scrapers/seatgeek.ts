@@ -1,10 +1,14 @@
-import { fetchJson, stripHtml } from '@/lib/scrapers/http';
+import { fetchJson, searchAll, stripHtml } from '@/lib/scrapers/http';
 import type { RawEvent, Scraper } from '@/lib/scrapers/types';
 
 // SeatGeek Platform API: https://platform.seatgeek.com. Concerts, sports, theater and comedy with ticket prices.
 const API = 'https://api.seatgeek.com/2/events';
 const PAGE_SIZE = 100;
 const MAX_PAGES = 2;
+// Interest searches get one smaller page each
+const MAX_INTEREST_SEARCHES = 3;
+const INTEREST_PAGE_SIZE = 50;
+const CONCURRENCY = 2;
 
 type SeatGeekEvent = {
   id: number;
@@ -47,28 +51,35 @@ function toRawEvent(event: SeatGeekEvent): RawEvent {
   };
 }
 
-export const fetchSeatGeek: Scraper = async ({ latitude, longitude, radiusMiles, from, to }) => {
+export const fetchSeatGeek: Scraper = async ({ latitude, longitude, radiusMiles, interests, from, to }) => {
   // Server-only secret, like the Ticketmaster key
   const clientId = process.env.SEATGEEK_CLIENT_ID;
   if (!clientId) throw new Error('SEATGEEK_CLIENT_ID is not set');
 
-  const events: RawEvent[] = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const params = new URLSearchParams({
-      client_id: clientId,
-      lat: String(latitude),
-      lon: String(longitude),
-      range: `${Math.ceil(radiusMiles)}mi`,
-      'datetime_utc.gte': apiDate(from),
-      'datetime_utc.lte': apiDate(to),
-      per_page: String(PAGE_SIZE),
-      page: String(page),
-      sort: 'datetime_utc.asc',
-    });
-    const data = await fetchJson<SeatGeekPage>(`${API}?${params}`);
-    // Events with no set time yet would show up as midnight
-    events.push(...data.events.filter((event) => !event.time_tbd).map(toRawEvent));
-    if (page * PAGE_SIZE >= data.meta.total) break;
-  }
-  return events;
+  // The general feed, or a full-text search for one interest
+  const search = async (keyword: string | null) => {
+    const events: RawEvent[] = [];
+    const pageSize = keyword ? INTEREST_PAGE_SIZE : PAGE_SIZE;
+    for (let page = 1; page <= (keyword ? 1 : MAX_PAGES); page++) {
+      const params = new URLSearchParams({
+        client_id: clientId,
+        lat: String(latitude),
+        lon: String(longitude),
+        range: `${Math.ceil(radiusMiles)}mi`,
+        'datetime_utc.gte': apiDate(from),
+        'datetime_utc.lte': apiDate(to),
+        per_page: String(pageSize),
+        page: String(page),
+        sort: keyword ? 'score.desc' : 'datetime_utc.asc',
+      });
+      if (keyword) params.set('q', keyword);
+      const data = await fetchJson<SeatGeekPage>(`${API}?${params}`);
+      // Events with no set time yet would show up as midnight
+      events.push(...data.events.filter((event) => !event.time_tbd).map(toRawEvent));
+      if (page * pageSize >= data.meta.total) break;
+    }
+    return events;
+  };
+
+  return searchAll([null, ...interests.slice(0, MAX_INTEREST_SEARCHES)], CONCURRENCY, search);
 };

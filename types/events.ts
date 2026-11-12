@@ -26,14 +26,19 @@ export type EventCategory =
 
 export type EventTone = 'green' | 'pink' | 'blue' | 'yellow';
 
-export type EventSource = 'luma' | 'ticketmaster' | 'eventbrite' | 'meetup' | 'seatgeek' | 'predicthq' | 'nycparks';
+export type EventSource = 'luma' | 'ticketmaster' | 'eventbrite' | 'meetup' | 'seatgeek' | 'predicthq' | 'nycparks' | 'residentadvisor';
 
 export type EventItem = {
   // `${source}-${source's own id}`
   id: string;
   title: string;
   description: string;
+  // Main category: picks the card color and map pin
   category: EventCategory;
+  // Every category the event fits, main one first, for matching interests. Missing on events pinned before it existed.
+  categories: EventCategory[];
+  // The source's own genre/category labels, e.g. Ticketmaster's "Music | Rock"
+  sourceTags: string[];
   venue: string;
   neighborhood: string;
   latitude: number;

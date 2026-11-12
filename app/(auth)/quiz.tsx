@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AboutFields } from '@/components/AboutFields';
 import { InterestChips } from '@/components/InterestChips';
 import { QuizAvailabilityStep } from '@/components/QuizAvailabilityStep';
 import { QuizLocationStep } from '@/components/QuizLocationStep';
 import { QuizProgress } from '@/components/QuizProgress';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { QUIZ_STEPS } from '@/data/quiz';
+import { aboutError } from '@/lib/audience';
 import { hasEmptySlotDays } from '@/lib/times';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
@@ -17,27 +19,42 @@ import type { PreferenceValues } from '@/types/preferences';
 // Starts blank so nothing is pre-selected, except a sensible distance and evening hours.
 const INITIAL_ANSWERS: PreferenceValues = {
   location: '',
+  address: '',
   distance: '5',
   days: '',
   times: '6:00 PM - 10:00 PM',
   interests: '',
+  age: '',
+  gender: '',
+  culture: '',
+  school: '',
+  university: '',
+  company: '',
 };
 
 export default function QuizScreen() {
   const { top, bottom } = useSafeAreaInsets();
   const setValues = usePreferencesStore((state) => state.setValues);
   const completeOnboarding = useAuthStore((state) => state.completeOnboarding);
+  const signOut = useAuthStore((state) => state.signOut);
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState<PreferenceValues>(INITIAL_ANSWERS);
+  // An address is typed but no suggestion has been picked for it yet
+  const [addressPending, setAddressPending] = useState(false);
   const interestsScroll = useSharedValue(0);
 
   const step = QUIZ_STEPS[stepIndex];
   const isLast = stepIndex === QUIZ_STEPS.length - 1;
+  // On the About and Interests steps the button scrolls with the content, which runs to the screen's bottom edge
+  // instead of being cut off above the padding. That padding goes inside the scroll content instead.
+  const buttonScrolls = step.id === 'about' || isLast;
   const update = (values: Partial<PreferenceValues>) => setAnswers((current) => ({ ...current, ...values }));
 
-  // Same rules as the settings sheets: a city, at least one day, and at least one interest.
+  // Same rules as the settings sheets: an age and gender, a city, at least one day, and at least one interest.
+  // The address is optional, but a typed one has to be picked from the suggestions too.
   const blocker = {
-    location: answers.location ? null : 'Select a suggested city',
+    about: aboutError(answers),
+    location: !answers.location ? 'Select a suggested city' : addressPending ? 'Select a suggested address' : null,
     availability: answers.days.trim() && !hasEmptySlotDays(answers.times) ? null : 'Select a day',
     interests: answers.interests.trim() ? null : 'Select an interest',
   }[step.id];
@@ -47,6 +64,9 @@ export default function QuizScreen() {
     setValues(answers);
     completeOnboarding();
   };
+
+  // On the first step, Back returns to sign-in: clearing the session lets the root guards route there.
+  const back = () => (stepIndex === 0 ? signOut() : setStepIndex(stepIndex - 1));
 
   const button = (
     <Pressable
@@ -61,14 +81,11 @@ export default function QuizScreen() {
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       className="quiz-screen"
-      style={{ paddingTop: top + 12, paddingBottom: bottom + 16 }}>
+      style={{ paddingTop: top + 12, paddingBottom: buttonScrolls ? 0 : bottom + 16 }}>
+      <View className="quiz-screen__column">
       <QuizProgress steps={QUIZ_STEPS.length} current={stepIndex} />
       <View className="quiz-screen__top">
-        <Pressable
-          className={stepIndex === 0 ? 'quiz-screen__back quiz-screen__back--hidden' : 'quiz-screen__back'}
-          disabled={stepIndex === 0}
-          hitSlop={12}
-          onPress={() => setStepIndex(stepIndex - 1)}>
+        <Pressable className="quiz-screen__back" hitSlop={12} onPress={back}>
           <Text className="quiz-screen__back-label">Back</Text>
         </Pressable>
         <Text className="quiz-screen__count">
@@ -80,15 +97,31 @@ export default function QuizScreen() {
       </View>
       {/* Keyed by step so each page starts fresh (scroll position, open pickers). */}
       <View key={step.id} className="quiz-screen__body">
-        {step.id === 'location' ? (
-          <QuizLocationStep location={answers.location} distance={answers.distance} onChange={update} />
+        {step.id === 'about' ? (
+          <ScrollView
+            className="shrink"
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: bottom + 16 }}>
+            <AboutFields values={answers} onChange={update} />
+            {button}
+          </ScrollView>
+        ) : step.id === 'location' ? (
+          <QuizLocationStep
+            location={answers.location}
+            address={answers.address}
+            distance={answers.distance}
+            onChange={update}
+            onAddressPendingChange={setAddressPending}
+          />
         ) : step.id === 'availability' ? (
           <QuizAvailabilityStep days={answers.days} times={answers.times} onChange={update} />
         ) : (
-          <InterestChips value={answers.interests} scrollOffset={interestsScroll} onChange={(interests) => update({ interests })} footer={button} />
+          <InterestChips value={answers.interests} scrollOffset={interestsScroll} onChange={(interests) => update({ interests })} footer={button} bottomInset={bottom + 16} />
         )}
       </View>
-      {isLast ? null : button}
+      {buttonScrolls ? null : button}
+      </View>
     </KeyboardAvoidingView>
   );
 }

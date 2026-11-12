@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Text, View, type LayoutChangeEvent } from 'react-native';
+import { Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import type { BottomTabBarProps } from 'expo-router/tabs';
 
 import { UndoArchiveButton } from '@/components/UndoArchiveButton';
-import { GAP_ABOVE_TAB_BAR, TAB_BAR_HEIGHT } from '@/constants/layout';
+import { GAP_ABOVE_TAB_BAR, TAB_BAR_HEIGHT, TAB_BAR_MAX_WIDTH } from '@/constants/layout';
 import { useEventsStore } from '@/store/events';
 
 const ACTIVE_COLOR = '#ffffff';
 const INACTIVE_COLOR = '#a1a1aa'; // zinc-400
 const BAR_PADDING = 4; // matches p-1 on .floating-tab-bar
+const BAR_SIDE_INSET = 24;
 // Loose springs so the pill trails the finger and wobbles when it lands
 const DRAG_SPRING = { damping: 15, stiffness: 190, mass: 0.9 };
 const SETTLE_SPRING = { damping: 11, stiffness: 170, mass: 0.9 };
@@ -20,7 +21,10 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
   const barLeft = useRef(0);
   const [barWidth, setBarWidth] = useState(0);
   const [barHeight, setBarHeight] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
   const barBottom = Math.max(insets.bottom - 6, 6);
+  // 24px from each edge on phones; centered at its max width on wider screens
+  const barSideInset = Math.max(BAR_SIDE_INSET, (windowWidth - TAB_BAR_MAX_WIDTH) / 2);
   // Tab under the finger while dragging, null when not touching the bar
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const hoverIndex = useRef(state.index);
@@ -104,9 +108,9 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
     setDragIndex(null);
     moveTo(index * itemWidth, SETTLE_SPRING);
 
-    if (index === state.index) return;
+    // Pressing the current tab still emits tabPress, so the screen can react (e.g. Explore closes its search)
     const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-    if (!event.defaultPrevented) {
+    if (index !== state.index && !event.defaultPrevented) {
       navigateToTab(route.key);
     }
   };
@@ -122,7 +126,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ins
             ? 'floating-tab-bar floating-tab-bar--translucent'
             : 'floating-tab-bar'
         }
-        style={{ bottom: barBottom }}
+        style={{ bottom: barBottom, left: barSideInset, right: barSideInset }}
         onLayout={handleLayout}
         onTouchStart={(event) => handleTouchStart(event.nativeEvent.pageX)}
         onTouchMove={(event) => handleTouchMove(event.nativeEvent.pageX)}
