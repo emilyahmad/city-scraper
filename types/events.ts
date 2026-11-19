@@ -24,9 +24,18 @@ export type EventCategory =
   | 'Finance'
   | 'Other';
 
-export type EventTone = 'green' | 'pink' | 'blue' | 'yellow';
+export type EventTone = 'orange' | 'pink' | 'green' | 'teal' | 'blue' | 'yellow' | 'violet' | 'sand';
 
-export type EventSource = 'luma' | 'ticketmaster' | 'eventbrite' | 'meetup' | 'seatgeek' | 'predicthq' | 'nycparks' | 'residentadvisor';
+export type EventSource =
+  | 'luma'
+  | 'ticketmaster'
+  | 'eventbrite'
+  | 'meetup'
+  | 'seatgeek'
+  | 'predicthq'
+  | 'nycparks'
+  | 'residentadvisor'
+  | 'quefaireaparis';
 
 export type EventItem = {
   // `${source}-${source's own id}`
@@ -43,12 +52,16 @@ export type EventItem = {
   neighborhood: string;
   latitude: number;
   longitude: number;
-  // ISO 8601, e.g. 2026-10-30T23:30:00.000Z. Shown in New York time.
+  // ISO 8601, e.g. 2026-10-30T23:30:00.000Z. Shown in `timeZone`.
   startAt: string;
   // Same format as startAt. Estimated (start + 2h) when the source has no end time.
   endAt: string;
-  // 0 means free, null means the source didn't say
+  // 0 means free, null means the source didn't say. In `currency`.
   price: number | null;
+  // The city's time zone (IANA) and currency (ISO 4217), set by the API for the user's city. Missing on events pinned
+  // before they existed, which were all in New York and dollars.
+  timeZone?: string;
+  currency?: string;
   tone: EventTone;
   icon: keyof typeof Ionicons.glyphMap;
   imageUrl: string | null;

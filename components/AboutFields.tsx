@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 
+import { AccentGradient } from '@/components/AccentGradient';
 import { EditableField } from '@/components/EditableField';
 import { GENDER_OPTIONS, PREFERENCE_FORMS } from '@/data/preferences';
 import type { PreferenceKey, PreferenceValues } from '@/types/preferences';
@@ -40,7 +41,8 @@ export function AboutFields({ values, onChange }: AboutFieldsProps) {
               accessibilityRole="radio"
               accessibilityState={{ checked: isSelected }}
             >
-              <Text className="interest-chip__label">{option}</Text>
+              {isSelected && <AccentGradient />}
+              <Text className={isSelected ? 'interest-chip__label accent-label' : 'interest-chip__label'}>{option}</Text>
             </Pressable>
           );
         })}

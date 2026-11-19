@@ -14,6 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 
+import { AccentGradient } from "@/components/AccentGradient";
 import { DISTANCE_MAX, DISTANCE_MIN, DISTANCE_STEP } from "@/data/preferences";
 
 type DistanceSliderProps = {
@@ -152,7 +153,9 @@ export function DistanceSlider({ value, onChange }: DistanceSliderProps) {
             <Animated.View
               className="distance-slider__fill"
               style={fillStyle}
-            />
+            >
+              <AccentGradient />
+            </Animated.View>
           </View>
           <Animated.View className="distance-slider__thumb" style={thumbStyle} />
         </View>

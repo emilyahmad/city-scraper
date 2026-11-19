@@ -1,10 +1,11 @@
 import { distanceMiles } from '@/lib/cities';
-import { fetchEventbrite } from '@/lib/scrapers/eventbrite';
+import { eventbritePlace, fetchEventbrite } from '@/lib/scrapers/eventbrite';
 import { fetchLuma } from '@/lib/scrapers/luma';
 import { fetchMeetup } from '@/lib/scrapers/meetup';
 import { normalize } from '@/lib/scrapers/normalize';
 import { fetchNycParks } from '@/lib/scrapers/nycparks';
 import { fetchPredictHq } from '@/lib/scrapers/predicthq';
+import { fetchQueFaireAParis } from '@/lib/scrapers/quefaireaparis';
 import { fetchResidentAdvisor } from '@/lib/scrapers/residentadvisor';
 import { fetchSeatGeek } from '@/lib/scrapers/seatgeek';
 import { fetchTicketmaster } from '@/lib/scrapers/ticketmaster';
@@ -17,15 +18,18 @@ export type SourceStatus = { source: EventSource; ok: boolean; count: number; er
 const CACHE_MS = 30 * 60 * 1000;
 // Part of every cache key. Bump it when normalize changes the EventItem shape, so the dev server's cache (which outlives
 // code reloads) doesn't hand old events to new ranking code.
-const CACHE_VERSION = 2;
-// Eventbrite, NYC Parks and Resident Advisor are only scraped for New York, so they only help near NYC
+const CACHE_VERSION = 3;
+// City-only sources only run for users near that city
 const NYC = { latitude: 40.7128, longitude: -74.006 };
-const NYC_RANGE_MILES = 40;
+const PARIS = { latitude: 48.8566, longitude: 2.3522 };
+const CITY_RANGE_MILES = 40;
+const near = (city: typeof NYC) => (query: SourceQuery) => distanceMiles(query, city) <= CITY_RANGE_MILES;
 
 type Source = {
   source: EventSource;
   scrape: Scraper;
-  nycOnly: boolean;
+  // Whether the source has events where the user is. Sources without it work anywhere.
+  covers?: (query: SourceQuery) => boolean;
   // Server env var the source needs (in .env.local); the source is skipped without it
   requiresEnv?: string;
   // Requests with the same key share one cached result
@@ -38,15 +42,26 @@ const areaKey = ({ latitude, longitude, radiusMiles }: SourceQuery) => `${latitu
 
 const areaInterestKey = (query: SourceQuery) => `${areaKey(query)}|${interestKey(query)}`;
 
+// The saved city, for sources that list events by city rather than by distance
+const cityKey = ({ city }: SourceQuery) => `${city.countryCode}:${city.latitude.toFixed(1)},${city.longitude.toFixed(1)}`;
+
 const SOURCES: Source[] = [
-  { source: 'luma', scrape: fetchLuma, nycOnly: false, cacheKey: areaKey },
-  { source: 'meetup', scrape: fetchMeetup, nycOnly: false, cacheKey: areaInterestKey },
-  { source: 'eventbrite', scrape: fetchEventbrite, nycOnly: true, cacheKey: interestKey },
-  { source: 'nycparks', scrape: fetchNycParks, nycOnly: true, cacheKey: () => 'nyc' },
-  { source: 'residentadvisor', scrape: fetchResidentAdvisor, nycOnly: true, cacheKey: () => 'nyc' },
-  { source: 'ticketmaster', scrape: fetchTicketmaster, nycOnly: false, requiresEnv: 'TICKETMASTER_API_KEY', cacheKey: areaInterestKey },
-  { source: 'seatgeek', scrape: fetchSeatGeek, nycOnly: false, requiresEnv: 'SEATGEEK_CLIENT_ID', cacheKey: areaInterestKey },
-  { source: 'predicthq', scrape: fetchPredictHq, nycOnly: false, requiresEnv: 'PREDICTHQ_TOKEN', cacheKey: areaInterestKey },
+  { source: 'luma', scrape: fetchLuma, cacheKey: areaKey },
+  { source: 'meetup', scrape: fetchMeetup, cacheKey: areaInterestKey },
+  // Eventbrite's US city pages need the state's code, which the geocoder doesn't give, so New York is the only US city
+  {
+    source: 'eventbrite',
+    scrape: fetchEventbrite,
+    covers: (query) => query.city.countryCode !== 'US' || near(NYC)(query),
+    cacheKey: (query) => `${eventbritePlace(query.city)}|${interestKey(query)}`,
+  },
+  { source: 'nycparks', scrape: fetchNycParks, covers: near(NYC), cacheKey: () => 'nyc' },
+  { source: 'quefaireaparis', scrape: fetchQueFaireAParis, covers: near(PARIS), cacheKey: areaKey },
+  // Lists the RA area nearest the city, so it works wherever RA has one
+  { source: 'residentadvisor', scrape: fetchResidentAdvisor, cacheKey: cityKey },
+  { source: 'ticketmaster', scrape: fetchTicketmaster, requiresEnv: 'TICKETMASTER_API_KEY', cacheKey: areaInterestKey },
+  { source: 'seatgeek', scrape: fetchSeatGeek, requiresEnv: 'SEATGEEK_CLIENT_ID', cacheKey: areaInterestKey },
+  { source: 'predicthq', scrape: fetchPredictHq, requiresEnv: 'PREDICTHQ_TOKEN', cacheKey: areaInterestKey },
 ];
 
 type CacheEntry = { at: number; events: Promise<EventItem[]> };
@@ -70,8 +85,7 @@ function scrapeCached({ source, scrape, cacheKey }: Source, query: SourceQuery) 
 
 // Runs every source at once. A broken source is reported in the statuses but doesn't stop the others.
 export async function scrapeEvents(query: SourceQuery) {
-  const nearNyc = distanceMiles(query, NYC) <= NYC_RANGE_MILES;
-  const nearby = SOURCES.filter((source) => nearNyc || !source.nycOnly);
+  const nearby = SOURCES.filter((source) => !source.covers || source.covers(query));
   const missingKey = (source: Source) => !!source.requiresEnv && !process.env[source.requiresEnv];
   const sources = nearby.filter((source) => !missingKey(source));
   const results = await Promise.allSettled(sources.map((source) => scrapeCached(source, query)));

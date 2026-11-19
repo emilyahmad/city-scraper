@@ -3,7 +3,9 @@ import { Image } from 'expo-image';
 import { Pressable, Text, View } from 'react-native';
 
 import { LoadingDots } from '@/components/LoadingDots';
+import { AccentGradient } from '@/components/AccentGradient';
 import type { images } from '@/constants/images';
+import { ACCENT_COLOR } from '@/constants/tones';
 
 type EmptyStateProps = {
   // Either an Ionicons glyph or one of the app's images. Not needed while loading.
@@ -16,7 +18,7 @@ type EmptyStateProps = {
   loading?: boolean;
 };
 
-const ICON_COLOR = '#7c3aed';
+const ICON_COLOR = ACCENT_COLOR;
 const ICON_SIZE = 36;
 
 export function EmptyState({ icon, title, message, action, loading }: EmptyStateProps) {
@@ -41,7 +43,8 @@ export function EmptyState({ icon, title, message, action, loading }: EmptyState
       <Text className="empty-state__message">{message}</Text>
       {action && (
         <Pressable className="empty-state__action" onPress={action.onPress} hitSlop={8}>
-          <Text className="empty-state__action-label">{action.label}</Text>
+          <AccentGradient />
+          <Text className="empty-state__action-label accent-label">{action.label}</Text>
         </Pressable>
       )}
     </View>

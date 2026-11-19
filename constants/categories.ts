@@ -4,29 +4,31 @@ import type { EventCategory, EventSource, EventTone } from '@/types/events';
 
 type CategoryStyle = { tone: EventTone; icon: keyof typeof Ionicons.glyphMap };
 
-// Card color and map pin icon for each category
+// Card color and map pin icon for each category. Related categories share a color family, so a card's color
+// says what kind of event it is: pink nights out, orange food and stage, yellow comedy and money, green active,
+// teal calm, blue tech and games, violet arts, sand anything else.
 export const CATEGORY_STYLES: Record<EventCategory, CategoryStyle> = {
   Music: { tone: 'pink', icon: 'musical-notes-outline' },
-  Food: { tone: 'yellow', icon: 'restaurant-outline' },
-  Outdoors: { tone: 'green', icon: 'leaf-outline' },
-  Art: { tone: 'pink', icon: 'color-palette-outline' },
-  Fitness: { tone: 'green', icon: 'barbell-outline' },
-  Comedy: { tone: 'yellow', icon: 'happy-outline' },
-  Books: { tone: 'blue', icon: 'book-outline' },
   Nightlife: { tone: 'pink', icon: 'wine-outline' },
-  Yoga: { tone: 'green', icon: 'body-outline' },
-  Photography: { tone: 'blue', icon: 'camera-outline' },
-  Movies: { tone: 'green', icon: 'film-outline' },
   Dance: { tone: 'pink', icon: 'sparkles-outline' },
-  Tech: { tone: 'blue', icon: 'hardware-chip-outline' },
-  Theater: { tone: 'yellow', icon: 'ticket-outline' },
-  Wellness: { tone: 'green', icon: 'flower-outline' },
-  Gaming: { tone: 'blue', icon: 'game-controller-outline' },
-  Running: { tone: 'green', icon: 'walk-outline' },
-  Fashion: { tone: 'pink', icon: 'shirt-outline' },
-  Networking: { tone: 'blue', icon: 'people-outline' },
+  Food: { tone: 'orange', icon: 'restaurant-outline' },
+  Theater: { tone: 'orange', icon: 'ticket-outline' },
+  Comedy: { tone: 'yellow', icon: 'happy-outline' },
   Finance: { tone: 'yellow', icon: 'trending-up-outline' },
-  Other: { tone: 'blue', icon: 'calendar-outline' },
+  Outdoors: { tone: 'green', icon: 'leaf-outline' },
+  Fitness: { tone: 'green', icon: 'barbell-outline' },
+  Running: { tone: 'green', icon: 'walk-outline' },
+  Yoga: { tone: 'teal', icon: 'body-outline' },
+  Wellness: { tone: 'teal', icon: 'flower-outline' },
+  Books: { tone: 'teal', icon: 'book-outline' },
+  Tech: { tone: 'blue', icon: 'hardware-chip-outline' },
+  Networking: { tone: 'blue', icon: 'people-outline' },
+  Gaming: { tone: 'blue', icon: 'game-controller-outline' },
+  Art: { tone: 'violet', icon: 'color-palette-outline' },
+  Photography: { tone: 'violet', icon: 'camera-outline' },
+  Movies: { tone: 'violet', icon: 'film-outline' },
+  Fashion: { tone: 'violet', icon: 'shirt-outline' },
+  Other: { tone: 'sand', icon: 'calendar-outline' },
 };
 
 // Shown next to the event link, so every event credits where it came from
@@ -39,4 +41,5 @@ export const SOURCE_LABELS: Record<EventSource, string> = {
   predicthq: 'PredictHQ',
   nycparks: 'NYC Parks',
   residentadvisor: 'Resident Advisor',
+  quefaireaparis: 'Que faire à Paris',
 };

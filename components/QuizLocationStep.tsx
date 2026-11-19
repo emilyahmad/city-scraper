@@ -51,7 +51,6 @@ export function QuizLocationStep({ location, address, distance, onChange, onAddr
           field={ADDRESS_FIELD}
           value={addressText}
           isLast={false}
-          multiline
           onChange={(value) => {
             setAddressText(value);
             setQuery({ field: 'address', text: value });

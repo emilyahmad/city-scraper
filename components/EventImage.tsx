@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { View } from 'react-native';
 
-import { TONE_COLORS } from '@/constants/tones';
+import { ToneGradient } from '@/components/ToneGradient';
+import { eventTone } from '@/constants/tones';
 import type { EventItem } from '@/types/events';
 
 type EventImageProps = {
@@ -15,8 +16,9 @@ type EventImageProps = {
 export function EventImage({ event, iconSize }: EventImageProps) {
   if (!event.imageUrl) {
     return (
-      <View className="event-image__fallback" style={{ backgroundColor: TONE_COLORS[event.tone] }}>
-        <Ionicons name={event.icon} size={iconSize} color="#ffffff" />
+      <View className="event-image__fallback">
+        <ToneGradient tone={eventTone(event)} />
+        <Ionicons name={event.icon} size={iconSize} color="#404040" />
       </View>
     );
   }

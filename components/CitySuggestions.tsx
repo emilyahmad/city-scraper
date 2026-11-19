@@ -86,7 +86,7 @@ export function CitySuggestions({ query, selected, onSelect, scrollOffset, fill,
                 onPress={() => onSelect(city.label, city)}
               >
                 <View className={bodyClass}>
-                  <Text className="city-suggestion__name" numberOfLines={1}>
+                  <Text className={isSelected ? 'city-suggestion__name accent-label' : 'city-suggestion__name'} numberOfLines={1}>
                     {city.label}
                   </Text>
                   <Text

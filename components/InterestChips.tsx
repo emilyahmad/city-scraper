@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { type SharedValue, ZoomIn, useAnimatedScrollHandler } from 'react-native-reanimated';
 
+import { AccentGradient } from '@/components/AccentGradient';
 import { SHEET_SAVE_OVERLAP } from '@/constants/layout';
 import { ALL_INTERESTS, INTEREST_OPTIONS, RELATED_INTERESTS } from '@/data/preferences';
 
@@ -98,7 +99,8 @@ export function InterestChips({ value, onChange, scrollOffset, footer, bottomIns
     const isSelected = selected.includes(interest);
     const chip = (
       <Pressable className={isSelected ? 'interest-chip interest-chip--selected' : 'interest-chip'} onPress={onPress}>
-        <Text className="interest-chip__label">{interest}</Text>
+        {isSelected && <AccentGradient />}
+        <Text className={isSelected ? 'interest-chip__label accent-label' : 'interest-chip__label'}>{interest}</Text>
       </Pressable>
     );
     return animate ? (

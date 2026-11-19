@@ -17,13 +17,14 @@ import type { EventItem } from '@/types/events';
 
 type SwipeableEventCardProps = {
   event: EventItem;
-  // Leave out to allow only left swipes (e.g. the Pinned list, where the card sits in a vertical scroll)
+  // Give only one of these for a one-way card in a vertical scroll: left-only on the Pinned list (archive),
+  // right-only in its Archived section (pin again).
   onSwipeRight?: () => void;
-  onSwipeLeft: () => void;
+  onSwipeLeft?: () => void;
   onPress?: () => void;
   // -1..1 drag progress, drives the screen backdrop
   swipeProgress?: SharedValue<number>;
-  // Lets a mostly vertical drag scroll the list instead of swiping. Always on for left-only cards.
+  // Lets a mostly vertical drag scroll the list instead of swiping. Always on for one-way cards.
   inScrollView?: boolean;
 };
 
@@ -31,26 +32,29 @@ type SwipeableEventCardProps = {
 // leaves fast because the next card only becomes swipeable once this one is gone.
 const FLING_VELOCITY = 450;
 const EXIT_MS = 130;
-// The Pinned list only archives, so it takes a shorter drag, a softer flick and a quicker exit.
-const LEFT_ONLY_FLING_VELOCITY = 250;
-const LEFT_ONLY_EXIT_MS = 80;
-const LEFT_ONLY_THRESHOLD_RATIO = 0.12;
-const ARCHIVE_GAP = 10;
-const ARCHIVE_ICON_SIZE = 28;
+// One-way cards (the Pinned list) can only go one way, so they take a shorter drag, a softer flick and a quicker exit.
+const ONE_WAY_FLING_VELOCITY = 250;
+const ONE_WAY_EXIT_MS = 80;
+const ONE_WAY_THRESHOLD_RATIO = 0.12;
+const PANEL_GAP = 10;
+const PANEL_ICON_SIZE = 28;
 
 export function SwipeableEventCard({ event, onSwipeRight, onSwipeLeft, onPress, swipeProgress, inScrollView }: SwipeableEventCardProps) {
   const { width } = useWindowDimensions();
   const translateX = useSharedValue(0);
   const canSwipeRight = !!onSwipeRight;
+  const canSwipeLeft = !!onSwipeLeft;
+  const twoWay = canSwipeRight && canSwipeLeft;
   // Cards stop growing past CONTENT_MAX_WIDTH, so wide screens don't need a longer drag
-  const threshold = Math.min(width, CONTENT_MAX_WIDTH) * (canSwipeRight ? 0.22 : LEFT_ONLY_THRESHOLD_RATIO);
-  const flingVelocity = canSwipeRight ? FLING_VELOCITY : LEFT_ONLY_FLING_VELOCITY;
-  const exitMs = canSwipeRight ? EXIT_MS : LEFT_ONLY_EXIT_MS;
+  const threshold = Math.min(width, CONTENT_MAX_WIDTH) * (twoWay ? 0.22 : ONE_WAY_THRESHOLD_RATIO);
+  const flingVelocity = twoWay ? FLING_VELOCITY : ONE_WAY_FLING_VELOCITY;
+  const exitMs = twoWay ? EXIT_MS : ONE_WAY_EXIT_MS;
 
   const pan = Gesture.Pan()
-    .activeOffsetX(canSwipeRight ? [-10, 10] : -6)
+    .activeOffsetX(twoWay ? [-10, 10] : canSwipeRight ? 6 : -6)
     .onUpdate((e) => {
-      translateX.value = canSwipeRight ? e.translationX : Math.min(0, e.translationX);
+      const x = e.translationX;
+      translateX.value = twoWay ? x : canSwipeRight ? Math.max(0, x) : Math.min(0, x);
       swipeProgress?.set(Math.max(-1, Math.min(1, translateX.value / threshold)));
     })
     .onEnd((e) => {
@@ -62,7 +66,7 @@ export function SwipeableEventCard({ event, onSwipeRight, onSwipeLeft, onPress, 
           if (finished) scheduleOnRN(onSwipeRight);
         });
         swipeProgress?.set(withTiming(0, { duration: 300 }));
-      } else if (toLeft) {
+      } else if (toLeft && onSwipeLeft) {
         translateX.value = withTiming(-width * 1.5, { duration: exitMs }, (finished) => {
           if (finished) scheduleOnRN(onSwipeLeft);
         });
@@ -72,8 +76,8 @@ export function SwipeableEventCard({ event, onSwipeRight, onSwipeLeft, onPress, 
         swipeProgress?.set(withTiming(0, { duration: 200 }));
       }
     });
-  // Cards in a scroll view (left-only ones always are) let a mostly vertical drag scroll instead
-  if (!canSwipeRight || inScrollView) pan.failOffsetY([-15, 15]);
+  // Cards in a scroll view (one-way ones always are) let a mostly vertical drag scroll instead
+  if (!twoWay || inScrollView) pan.failOffsetY([-15, 15]);
 
   const tap =Gesture.Tap().onEnd((_e, success) => {
     if (success && onPress) scheduleOnRN(onPress);
@@ -81,28 +85,32 @@ export function SwipeableEventCard({ event, onSwipeRight, onSwipeLeft, onPress, 
 
   const gesture = Gesture.Race(pan, tap);
 
-  // Left-only cards slide flat so the archive panel's edge stays parallel to the card
+  // One-way cards slide flat so the panel's edge stays parallel to the card
   const cardStyle =useAnimatedStyle(() => ({
     transform: [
       { translateX: translateX.value },
-      { rotate: `${canSwipeRight ? interpolate(translateX.value, [-width, 0, width], [-6, 0, 6]) : 0}deg` },
+      { rotate: `${twoWay ? interpolate(translateX.value, [-width, 0, width], [-6, 0, 6]) : 0}deg` },
     ],
   }));
 
   // Fills the space the card uncovers, leaving a small gap between the two
-  const archiveStyle = useAnimatedStyle(() => {
-    const revealed = Math.max(0, -translateX.value - ARCHIVE_GAP);
+  const panelStyle = useAnimatedStyle(() => {
+    const revealed = Math.max(0, Math.abs(translateX.value) - PANEL_GAP);
     return {
       width: revealed,
-      opacity: interpolate(revealed, [0, ARCHIVE_ICON_SIZE * 2], [0, 1], 'clamp'),
+      opacity: interpolate(revealed, [0, PANEL_ICON_SIZE * 2], [0, 1], 'clamp'),
     };
   });
 
   return (
     <View>
-      {!canSwipeRight && (
-        <Animated.View className="swipe-card__archive" style={archiveStyle}>
-          <Ionicons name="close" size={ARCHIVE_ICON_SIZE} color="#ffffff" />
+      {twoWay ? null : canSwipeLeft ? (
+        <Animated.View className="swipe-card__archive" style={panelStyle}>
+          <Ionicons name="close" size={PANEL_ICON_SIZE} color="#262626" />
+        </Animated.View>
+      ) : (
+        <Animated.View className="swipe-card__repin" style={panelStyle}>
+          <Ionicons name="pin" size={PANEL_ICON_SIZE} color="#262626" />
         </Animated.View>
       )}
       <GestureDetector gesture={gesture}>

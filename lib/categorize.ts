@@ -169,11 +169,14 @@ export type InterestMatcher = {
   broad: boolean;
 };
 
+// "Book Clubs" → "Book Club", so a listing for one book club counts as naming the interest. Leaves "Fitness" alone.
+const singular = (interest: string) => interest.replace(/([^s])s$/i, '$1');
+
 export function interestMatcher(interest: string): InterestMatcher {
   const synonyms = synonymsOf(interest);
   return {
     interest,
-    name: toPattern([interest]),
+    name: toPattern([interest, singular(interest)]),
     synonyms: synonyms.length ? toPattern(synonyms) : null,
     category: categoryForInterest(interest),
     broad: isBroad(interest),

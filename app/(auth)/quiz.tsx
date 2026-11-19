@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AccentGradient } from '@/components/AccentGradient';
 import { AboutFields } from '@/components/AboutFields';
 import { InterestChips } from '@/components/InterestChips';
 import { QuizAvailabilityStep } from '@/components/QuizAvailabilityStep';
@@ -11,7 +12,7 @@ import { QuizProgress } from '@/components/QuizProgress';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { QUIZ_STEPS } from '@/data/quiz';
 import { aboutError } from '@/lib/audience';
-import { hasEmptySlotDays } from '@/lib/times';
+import { hasEmptySlotDays, hasOverlappingSlots } from '@/lib/times';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import type { PreferenceValues } from '@/types/preferences';
@@ -42,6 +43,9 @@ export default function QuizScreen() {
   // An address is typed but no suggestion has been picked for it yet
   const [addressPending, setAddressPending] = useState(false);
   const interestsScroll = useSharedValue(0);
+  // The About step only scrolls when its content doesn't fit (a small phone, or the keyboard is open),
+  // so on most screens it stays put instead of sliding under the heading.
+  const [aboutHeights, setAboutHeights] = useState({ frame: 0, content: 0 });
 
   const step = QUIZ_STEPS[stepIndex];
   const isLast = stepIndex === QUIZ_STEPS.length - 1;
@@ -55,7 +59,12 @@ export default function QuizScreen() {
   const blocker = {
     about: aboutError(answers),
     location: !answers.location ? 'Select a suggested city' : addressPending ? 'Select a suggested address' : null,
-    availability: answers.days.trim() && !hasEmptySlotDays(answers.times) ? null : 'Select a day',
+    availability:
+      !answers.days.trim() || hasEmptySlotDays(answers.times)
+        ? 'Select a day'
+        : hasOverlappingSlots(answers.days, answers.times)
+          ? 'Timeslots overlap'
+          : null,
     interests: answers.interests.trim() ? null : 'Select an interest',
   }[step.id];
 
@@ -73,7 +82,8 @@ export default function QuizScreen() {
       className={blocker ? 'quiz-screen__button quiz-screen__button--disabled' : 'quiz-screen__button'}
       disabled={blocker !== null}
       onPress={next}>
-      <Text className="quiz-screen__button-label">{blocker ?? (isLast ? 'Finish' : 'Continue')}</Text>
+      {blocker === null && <AccentGradient />}
+      <Text className={blocker === null ? 'quiz-screen__button-label accent-label' : 'quiz-screen__button-label'}>{blocker ?? (isLast ? 'Finish' : 'Continue')}</Text>
     </Pressable>
   );
 
@@ -102,6 +112,12 @@ export default function QuizScreen() {
             className="shrink"
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            scrollEnabled={aboutHeights.content > aboutHeights.frame}
+            onLayout={(event) => {
+              const frame = event.nativeEvent.layout.height;
+              setAboutHeights((current) => ({ ...current, frame }));
+            }}
+            onContentSizeChange={(_, content) => setAboutHeights((current) => ({ ...current, content }))}
             contentContainerStyle={{ paddingBottom: bottom + 16 }}>
             <AboutFields values={answers} onChange={update} />
             {button}

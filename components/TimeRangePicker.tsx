@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
-import { DateTimePicker } from "@expo/ui/community/datetime-picker";
+import { Pressable, Text, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -15,6 +14,7 @@ import { TimeWheel } from "@/components/TimeWheel";
 import { DAYS } from "@/data/preferences";
 import { usePressScale } from "@/hooks/usePressScale";
 import {
+  blockedDays,
   formatRanges,
   parseRanges,
   type Time,
@@ -80,8 +80,6 @@ export function TimeRangePicker({
   }
   const ranges = parseRanges(value);
   const time = selected ? ranges[selected.index]?.[selected.key] : null;
-  // The iOS wheel takes the place of the Remove and Add buttons while a time is being edited.
-  const hideActions = Platform.OS === "ios" && !!time;
 
   const update = (patch: Partial<Time>) => {
     if (!selected || !time) return;
@@ -96,17 +94,20 @@ export function TimeRangePicker({
     );
   };
 
-  // A new slot starts where the last one ends and runs for an hour.
+  // A new slot starts where the last one ends and runs for an hour, on the days it wouldn't overlap another slot,
+  // preferring the days the main slot doesn't cover.
   const addSlot = () => {
     const start = ranges[ranges.length - 1].end;
     const end = toDate(start);
     end.setHours(end.getHours() + 1);
+    const candidate: TimeRange = { start, end: fromDate(end) };
+    const blocked = blockedDays(days, value, ranges.length, candidate);
+    const open = DAYS.filter((day) => !blocked.includes(day));
     const taken = days.split(",").map((day) => day.trim());
-    const free = DAYS.filter((day) => !taken.includes(day));
+    const free = open.filter((day) => !taken.includes(day));
     const next: TimeRange = {
-      start,
-      end: fromDate(end),
-      days: (free.length ? free : ["Sat", "Sun"]).join(", "),
+      ...candidate,
+      days: (free.length ? free : open).join(", "),
     };
     onChange(formatRanges([...ranges, next]));
     setSelected(null);
@@ -125,6 +126,7 @@ export function TimeRangePicker({
             <View className="time-range__days">
               <DayPicker
                 value={range.days}
+                disabled={blockedDays(days, value, index)}
                 onChange={(next) =>
                   onChange(
                     formatRanges(
@@ -152,7 +154,7 @@ export function TimeRangePicker({
               );
             })}
           </View>
-          {index && index === ranges.length - 1 && !hideActions ? (
+          {index && index === ranges.length - 1 ? (
             <Pressable
               className="time-range__remove"
               onPress={() => removeSlot(index)}
@@ -163,11 +165,9 @@ export function TimeRangePicker({
           ) : null}
         </View>
       ))}
-      {hideActions ? null : (
-        <Pressable className="time-range__add" onPress={addSlot} hitSlop={8}>
-          <Text className="time-range__add-label">Add a new timeslot</Text>
-        </Pressable>
-      )}
+      <Pressable className="time-range__add" onPress={addSlot} hitSlop={8}>
+        <Text className="time-range__add-label">Add a new timeslot</Text>
+      </Pressable>
       {/* With one slot, space for the wheels is always reserved so the Save button doesn't jump. With more, the sheet scrolls, so the space only exists while a wheel is open. */}
       <View
         className={
@@ -175,9 +175,7 @@ export function TimeRangePicker({
             ? time
               ? "time-range__wheel-space--auto"
               : undefined
-            : hideActions
-              ? "time-range__wheel-space time-range__wheel-space--raised"
-              : "time-range__wheel-space"
+            : "time-range__wheel-space"
         }
       >
         {time ? (
@@ -190,53 +188,36 @@ export function TimeRangePicker({
             onTouchEnd={() => scrollOffset.set(restoreOffset.value)}
             onTouchCancel={() => scrollOffset.set(restoreOffset.value)}
           >
-            {Platform.OS === "ios" ? (
-              // The real iOS wheel; it shows every minute, since UIDatePicker's interval isn't exposed.
-              <View className="time-range__native">
-                <DateTimePicker
-                  key={`${selected?.index}-${selected?.key}`}
-                  mode="time"
-                  display="spinner"
-                  themeVariant="dark"
-                  value={toDate(time)}
-                  onValueChange={(_, date) => update(fromDate(date))}
-                  style={{ alignSelf: "stretch", height: 216 }}
-                />
-              </View>
-            ) : (
-              <>
-                <View className="time-range__highlight" pointerEvents="none" />
-                <View className="time-range__column">
-                  <TimeWheel
-                    options={HOURS}
-                    align="end"
-                    index={time.hour - 1}
-                    onChange={(i) => update({ hour: i + 1 })}
-                  />
-                </View>
-                <View className="time-range__column">
-                  <TimeWheel
-                    options={MINUTES}
-                    align="start"
-                    // A saved minute that isn't on the step (e.g. :53) snaps to the nearest option.
-                    index={Math.min(
-                      MINUTES.length - 1,
-                      Math.round(time.minute / MINUTE_STEP),
-                    )}
-                    onChange={(i) => update({ minute: i * MINUTE_STEP })}
-                  />
-                </View>
-                <View className="time-range__column">
-                  <TimeWheel
-                    options={PERIODS}
-                    index={PERIODS.indexOf(time.period)}
-                    onChange={(i) =>
-                      update({ period: PERIODS[i] as Time["period"] })
-                    }
-                  />
-                </View>
-              </>
-            )}
+            <View className="time-range__highlight" pointerEvents="none" />
+            <View className="time-range__column">
+              <TimeWheel
+                options={HOURS}
+                align="end"
+                index={time.hour - 1}
+                onChange={(i) => update({ hour: i + 1 })}
+              />
+            </View>
+            <View className="time-range__column">
+              <TimeWheel
+                options={MINUTES}
+                align="start"
+                // A saved minute that isn't on the step (e.g. :53) snaps to the nearest option.
+                index={Math.min(
+                  MINUTES.length - 1,
+                  Math.round(time.minute / MINUTE_STEP),
+                )}
+                onChange={(i) => update({ minute: i * MINUTE_STEP })}
+              />
+            </View>
+            <View className="time-range__column">
+              <TimeWheel
+                options={PERIODS}
+                index={PERIODS.indexOf(time.period)}
+                onChange={(i) =>
+                  update({ period: PERIODS[i] as Time["period"] })
+                }
+              />
+            </View>
           </Animated.View>
         ) : null}
       </View>

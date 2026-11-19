@@ -1,3 +1,4 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +13,9 @@ import { SETTINGS_SECTIONS } from '@/data/settings';
 import { useAuthStore } from '@/store/auth';
 import { useProfileStore } from '@/store/profile';
 import type { PreferenceFormId } from '@/types/preferences';
+
+// The Admin button is for testing, so it only shows in development and in Expo Go, not in TestFlight or App Store builds
+const SHOW_ADMIN = __DEV__ || Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 export default function SettingsScreen() {
   const { top } = useSafeAreaInsets();
@@ -41,13 +45,15 @@ export default function SettingsScreen() {
           <Text className="settings-screen__sign-out-label">Sign out</Text>
         </Pressable>
         {/* Testing only: see and delete the accounts saved on this device */}
-        <Pressable className="settings-screen__admin" onPress={() => setAdminModalVisible(true)}>
-          <Text className="settings-screen__admin-label">Admin</Text>
-        </Pressable>
+        {SHOW_ADMIN ? (
+          <Pressable className="settings-screen__admin" onPress={() => setAdminModalVisible(true)}>
+            <Text className="settings-screen__admin-label">Admin</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
       <EditPreferencesModal visible={modalVisible} formId={activeForm} onClose={() => setModalVisible(false)} />
       <EditNameModal visible={nameModalVisible} onClose={() => setNameModalVisible(false)} />
-      <AdminModal visible={adminModalVisible} onClose={() => setAdminModalVisible(false)} />
+      {SHOW_ADMIN ? <AdminModal visible={adminModalVisible} onClose={() => setAdminModalVisible(false)} /> : null}
     </View>
   );
 }

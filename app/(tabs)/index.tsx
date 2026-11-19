@@ -15,9 +15,10 @@ import { SearchResults } from '@/components/SearchResults';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SwipeBackdrop } from '@/components/SwipeBackdrop';
 import { GAP_ABOVE_TAB_BAR, TAB_BAR_HEIGHT } from '@/constants/layout';
-import { withToneSequence } from '@/constants/tones';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useEventSearch } from '@/hooks/useEventSearch';
 import { useEvents } from '@/hooks/useEvents';
+import { isPast, useNow } from '@/hooks/useNow';
 import { searchEvents } from '@/lib/search';
 import { useEventsStore } from '@/store/events';
 import type { EventItem } from '@/types/events';
@@ -53,30 +54,44 @@ export default function DiscoverScreen() {
   const searchActiveRef = useRef(false);
   const centeredRef = useRef(true);
   const stackBottom = Math.max(insets.bottom - 6, 6) + TAB_BAR_HEIGHT + GAP_ABOVE_TAB_BAR;
-  const { events, loading, error, refresh } = useEvents();
+  const { events, center, loading, error, refresh } = useEvents();
   const pinnedEvents = useEventsStore((state) => state.pinnedEvents);
   const archivedIds = useEventsStore((state) => state.archivedIds);
   const pin = useEventsStore((state) => state.pin);
   const archive = useEventsStore((state) => state.archive);
+  // The feed only has events that hadn't started when it loaded, but it can sit open for hours, so ended ones drop out
+  const now = useNow(events);
 
-  // Colors follow the feed order when it loads, then stay with each card so it keeps its color as it moves up the stack.
-  const tonedEvents = useMemo(() => {
+  // Unseen events as of when the feed loaded
+  const loadedEvents = useMemo(() => {
     const { pinnedEvents: pinnedNow, archivedIds: archivedNow } = useEventsStore.getState();
-    return withToneSequence(events.filter(unseenFilter(pinnedNow, archivedNow)));
+    return events.filter(unseenFilter(pinnedNow, archivedNow));
   }, [events]);
   // Memoized with Set lookups so a big feed doesn't get rescanned on every render (e.g. each header show/hide)
   const feed = useMemo(() => {
-    const baseFeed = tonedEvents.filter(unseenFilter(pinnedEvents, archivedIds));
+    const isUnseen = unseenFilter(pinnedEvents, archivedIds);
+    const baseFeed = loadedEvents.filter((event) => isUnseen(event) && !isPast(event, now));
     // Events picked from the map go first (latest on top), so the previous top card stays right underneath.
     const byId = new Map(baseFeed.map((event) => [event.id, event]));
     const promoted = promotedIds.flatMap((id) => byId.get(id) ?? []);
     const promotedSet = new Set(promotedIds);
     return [...promoted, ...baseFeed.filter((event) => !promotedSet.has(event.id))];
-  }, [tonedEvents, pinnedEvents, archivedIds, promotedIds]);
-  // Ranked by relevance, recolored so neighbouring results never share a color
+  }, [loadedEvents, pinnedEvents, archivedIds, promotedIds, now]);
+  // Ranked by relevance
   const settledQuery = useDebouncedValue(searchQuery.trim(), SEARCH_DELAY_MS);
   const searchPending = searchQuery.trim() !== settledQuery;
-  const searchResults = useMemo(() => withToneSequence(searchEvents(feed, settledQuery)), [feed, settledQuery]);
+  // Matches from the feed show right away and go first. The wider search (every event in the user's area, whatever
+  // their interests and availability) adds the rest below once it arrives.
+  const wideSearch = useEventSearch(settledQuery);
+  const searchResults = useMemo(() => {
+    const fromFeed = searchEvents(feed, settledQuery);
+    const shown = new Set(fromFeed.map((event) => event.id));
+    const isUnseen = unseenFilter(pinnedEvents, archivedIds);
+    const extra =
+      wideSearch.query === settledQuery ? wideSearch.events.filter((event) => !shown.has(event.id) && isUnseen(event) && !isPast(event, now)) : [];
+    return [...fromFeed, ...extra];
+  }, [feed, settledQuery, wideSearch, pinnedEvents, archivedIds, now]);
+  const searchingMore = searchPending || wideSearch.loading;
   // Kept after closing so the modal still has the event while it slides away
   const [searchDetail, setSearchDetail] = useState<EventItem>();
   const [searchDetailOpen, setSearchDetailOpen] = useState(false);
@@ -178,7 +193,7 @@ export default function DiscoverScreen() {
       );
     }
     if (loading) {
-      return <EmptyState title="Finding events near you" message="Checking Luma, Meetup, Eventbrite, NYC Parks and more for events that fit your preferences." loading />;
+      return <EmptyState title="Finding events near you" message="Checking Luma, Meetup, Eventbrite, Resident Advisor and more for events that fit your preferences." loading />;
     }
     if (error) {
       return <EmptyState icon="cloud-offline-outline" title="Couldn't load events" message={error} action={{ label: 'Try again', onPress: refresh }} />;
@@ -204,7 +219,7 @@ export default function DiscoverScreen() {
 
   return (
     <View className="discover-screen">
-      <EventMap events={feed} activeId={feed[0]?.id} recenterKey={recenterKey} onSelect={handleSelectEvent} onCenteredChange={handleCenteredChange} onInteract={handleMapInteract} />
+      <EventMap events={feed} activeId={feed[0]?.id} center={center} recenterKey={recenterKey} onSelect={handleSelectEvent} onCenteredChange={handleCenteredChange} onInteract={handleMapInteract} />
       <SwipeBackdrop progress={swipeProgress} />
       <View className="discover-screen__overlay"
         style={{ paddingTop: insets.top, paddingBottom: stackBottom }}
@@ -225,7 +240,8 @@ export default function DiscoverScreen() {
           <SearchResults
             query={searchQuery}
             results={searchResults}
-            loading={loading || searchPending}
+            loading={searchPending || (searchingMore && (loading || searchResults.length === 0))}
+            loadingMore={searchingMore}
             paddingTop={searchListTop}
             paddingBottom={stackBottom}
             onPress={openSearchDetail}

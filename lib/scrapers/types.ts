@@ -1,8 +1,10 @@
-import type { Coordinates } from '@/lib/cities';
+import type { City, Coordinates } from '@/lib/cities';
 import type { EventSource } from '@/types/events';
 
-// What every source gets asked for
+// What every source gets asked for. The coordinates are where distances are measured from (the home address, or the city
+// center); `city` is the saved city, for sources that list events by city or need its country or time zone.
 export type SourceQuery = Coordinates & {
+  city: City;
   radiusMiles: number;
   interests: string[];
   from: Date;

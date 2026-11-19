@@ -10,6 +10,15 @@ export type CitySuggestion = {
 
 export type Coordinates = { latitude: number; longitude: number };
 
+// A saved location as the API uses it: where it is, plus what sources and formatting need to know about it
+export type City = Coordinates & {
+  name: string;
+  // ISO 3166 alpha-2, e.g. "FR"
+  countryCode: string;
+  // IANA, e.g. "Europe/Paris". Availability is checked and event times are shown in it.
+  timeZone: string;
+};
+
 // Straight-line distance in miles
 export function distanceMiles(a: Coordinates, b: Coordinates) {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -25,6 +34,7 @@ type GeocodingResult = Coordinates & {
   admin1?: string;
   country_code?: string;
   feature_code?: string;
+  timezone?: string;
 };
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -76,13 +86,20 @@ export async function findCity(name: string, region?: string, countryCode?: stri
   return match ? toSuggestion(match) : null;
 }
 
-// Turns a saved location like "Greenport, New York" or "New York, NY" into coordinates.
+// Turns a saved location like "Greenport, New York" or "Paris, Île-de-France Region" into a City.
 // The geocoder only searches by name, so the part after the comma picks between same-named places.
-export async function geocodeCity(label: string): Promise<Coordinates | null> {
+export async function geocodeCity(label: string): Promise<City | null> {
   const [name, region = ''] = label.split(',').map((part) => part.trim());
   if (!name) return null;
   const results = await fetchResults(name, 10);
   const wanted = region.toLowerCase();
   const match = (wanted && results.find((result) => result.admin1?.toLowerCase() === wanted)) || results[0];
-  return match ? { latitude: match.latitude, longitude: match.longitude } : null;
+  if (!match) return null;
+  return {
+    latitude: match.latitude,
+    longitude: match.longitude,
+    name: match.name,
+    countryCode: (match.country_code ?? 'US').toUpperCase(),
+    timeZone: match.timezone ?? 'America/New_York',
+  };
 }

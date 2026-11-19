@@ -11,8 +11,9 @@ type PreferencesState = {
   users: Record<string, PreferenceValues>;
   values: PreferenceValues;
   setValues: (values: Partial<PreferenceValues>) => void;
-  // Stashes the active user's preferences and loads another user's (null when signing out)
-  switchUser: (userId: string | null) => void;
+  // Stashes the active user's preferences and loads another user's (null when signing out). `claimFrom` is another
+  // local account whose preferences a brand-new account takes over when it has none of its own.
+  switchUser: (userId: string | null, claimFrom?: string | null) => void;
   // Testing only: deletes a signed-out user's saved preferences
   removeUser: (userId: string) => void;
 };
@@ -42,13 +43,18 @@ export const usePreferencesStore = create<PreferencesState>()(
       users: {},
       values: DEFAULT_VALUES,
       setValues: (values) => set((state) => ({ values: { ...state.values, ...values } })),
-      switchUser: (userId) =>
+      switchUser: (userId, claimFrom) =>
         set((state) => {
           if (state.userId === userId) return state;
-          const users = state.userId ? { ...state.users, [state.userId]: state.values } : state.users;
+          let users = state.userId ? { ...state.users, [state.userId]: state.values } : state.users;
+          const claimed = userId && !users[userId] && claimFrom ? users[claimFrom] : undefined;
+          if (claimed && claimFrom) {
+            const { [claimFrom]: _taken, ...rest } = users;
+            users = rest;
+          }
           // Unowned data (from before per-user storage) goes to the next user who has nothing saved
           const values = userId
-            ? withDefaults(users[userId] ?? (state.userId === null ? state.values : DEFAULT_VALUES))
+            ? withDefaults(users[userId] ?? claimed ?? (state.userId === null ? state.values : DEFAULT_VALUES))
             : DEFAULT_VALUES;
           return { userId, users, values };
         }),

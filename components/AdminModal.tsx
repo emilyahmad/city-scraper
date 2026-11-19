@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { SheetModal } from "@/components/SheetModal";
 import { images } from "@/constants/images";
+import { deleteSignedInUserData } from "@/lib/sync";
 import { useAccounts, useAuthStore, type Account } from "@/store/auth";
 
 type AdminModalProps = {
@@ -34,9 +35,15 @@ function AdminSheet({ onClose }: { onClose: () => void }) {
       return;
     }
     setConfirmingId(null);
-    // Deleting the signed-in account signs out, which unmounts settings, so close first
-    if (account.signedIn) onClose();
-    deleteUser(account.id);
+    if (!account.signedIn) {
+      // Only the device's copy: their row in the database needs them signed in to delete
+      deleteUser(account.id);
+      return;
+    }
+    // Deleting the signed-in account signs out, which unmounts settings, so close first. Their row in the database
+    // goes first, while they're still signed in to delete it.
+    onClose();
+    void deleteSignedInUserData().then(() => deleteUser(account.id));
   };
 
   return (
@@ -85,14 +92,15 @@ type AccountRowProps = {
 };
 
 function AccountRow({ account, isLast, confirming, onDelete }: AccountRowProps) {
-  const name = account.id.charAt(0).toUpperCase() + account.id.slice(1);
+  // Accounts from before email sign-in are lowercased first names, so capitalize those
+  const name = account.label.includes("@") ? account.label : account.label.charAt(0).toUpperCase() + account.label.slice(1);
   const status = [account.signedIn && "Signed in", account.onboarded ? "Quiz done" : "Quiz not finished"]
     .filter(Boolean)
     .join(" · ");
 
   return (
     <View className="settings-row">
-      <View className="settings-row__icon bg-emerald-500">
+      <View className="settings-row__icon bg-[#b8ebc4]">
         <Text className="admin-modal__initial">{name.charAt(0)}</Text>
       </View>
       <View className={isLast ? "settings-row__body" : "settings-row__body settings-row__body--divider"}>

@@ -3,6 +3,7 @@ import { useSharedValue } from 'react-native-reanimated';
 
 import { DayPicker } from '@/components/DayPicker';
 import { TimeRangePicker } from '@/components/TimeRangePicker';
+import { blockedDays } from '@/lib/times';
 import type { PreferenceValues } from '@/types/preferences';
 
 type QuizAvailabilityStepProps = {
@@ -18,7 +19,7 @@ export function QuizAvailabilityStep({ days, times, onChange }: QuizAvailability
 
   return (
     <ScrollView className="shrink" showsVerticalScrollIndicator={false} contentContainerClassName="pb-6">
-      <DayPicker value={days} onChange={(value) => onChange({ days: value })} />
+      <DayPicker value={days} disabled={blockedDays(days, times, 0)} onChange={(value) => onChange({ days: value })} />
       <TimeRangePicker
         value={times}
         days={days}

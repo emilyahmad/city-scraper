@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { Coordinates } from '@/lib/cities';
 import type { EventItem } from '@/types/events';
 
 type EventMapProps = {
   events: EventItem[];
   activeId?: string;
+  center?: Coordinates | null;
   onSelect?: (id: string) => void;
 };
 

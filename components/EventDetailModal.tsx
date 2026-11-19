@@ -216,9 +216,9 @@ export function EventDetailModal({ event, visible, onClose, onPin, onArchive, ad
                   </Text>
                 </View>
                 <Text className="event-detail__host">{shownEvent.host}</Text>
-                <Text className="event-detail__when">{formatWhen(shownEvent.startAt, shownEvent.endAt)}</Text>
+                <Text className="event-detail__when">{formatWhen(shownEvent)}</Text>
                 <Text className="event-detail__meta">
-                  {[formatPlace(shownEvent), formatPrice(shownEvent.price), shownEvent.distanceMiles !== undefined && `${shownEvent.distanceMiles} mi away`]
+                  {[formatPlace(shownEvent), formatPrice(shownEvent), shownEvent.distanceMiles !== undefined && `${shownEvent.distanceMiles} mi away`]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>

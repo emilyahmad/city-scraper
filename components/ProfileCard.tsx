@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, Text, View } from 'react-native';
 
+import { AccentGradient } from '@/components/AccentGradient';
+
 type ProfileCardProps = {
   name: string;
   onEdit: () => void;
@@ -11,7 +13,8 @@ export function ProfileCard({ name, onEdit }: ProfileCardProps) {
     <View className="settings-section__card">
       <Pressable className="profile-card__header">
         <View className="profile-card__avatar">
-          <Text className="profile-card__initial">{name.charAt(0).toUpperCase()}</Text>
+          <AccentGradient />
+          <Text className="profile-card__initial accent-label">{name.charAt(0).toUpperCase()}</Text>
         </View>
         <View className="profile-card__info">
           <Text className="profile-card__name">{name}</Text>

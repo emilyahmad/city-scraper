@@ -16,7 +16,7 @@
 
 /* Tab screens */
 .tab-screen {
-  @apply flex-1 bg-black;
+  @apply flex-1 bg-[#121214];
 }
 
 /* Widths below are capped and centered so tablets, desktop browsers and split-screen windows get a readable column.
@@ -43,7 +43,7 @@
 }
 
 .empty-state__icon {
-  @apply mb-4 h-20 w-20 items-center justify-center rounded-full bg-violet-500/20;
+  @apply mb-4 h-20 w-20 items-center justify-center rounded-full bg-[#b8f0e0]/20;
 }
 
 /* Same footprint as the icon so the text doesn't shift */
@@ -60,7 +60,7 @@
 }
 
 .empty-state__action {
-  @apply mt-5 rounded-full bg-violet-500 px-5 py-2.5 active:opacity-60;
+  @apply mt-5 overflow-hidden rounded-full px-5 py-2.5 active:opacity-60;
 }
 
 .empty-state__action-label {
@@ -72,28 +72,13 @@
 }
 
 .loading-dots__dot {
-  @apply h-2.5 w-2.5 rounded-full bg-violet-500;
+  @apply h-2.5 w-2.5 rounded-full bg-[#b8f0e0];
 }
 
 /* Event card */
+/* The pastel fill is drawn by ToneGradient (constants/tones.ts); the white rim echoes the glow's edge */
 .event-card {
-  @apply rounded-[30px] p-[15px];
-}
-
-.event-card--green {
-  @apply bg-[#a3b077];
-}
-
-.event-card--pink {
-  @apply bg-[#f2bfdc];
-}
-
-.event-card--blue {
-  @apply bg-[#c3cff0];
-}
-
-.event-card--yellow {
-  @apply bg-[#f3de87];
+  @apply overflow-hidden rounded-[30px] border border-white/50 bg-[#f4f0f7] p-[15px];
 }
 
 .event-card__row {
@@ -105,7 +90,7 @@
 }
 
 .event-card__date {
-  @apply text-[12.5px] font-medium text-neutral-800;
+  @apply text-[12.5px] font-medium text-neutral-700;
 }
 
 .event-card__title {
@@ -113,11 +98,11 @@
 }
 
 .event-card__description {
-  @apply mt-[5px] text-[12.5px] leading-[18px] text-neutral-800;
+  @apply mt-[5px] text-[12.5px] leading-[18px] text-neutral-700;
 }
 
 .event-card__thumb {
-  @apply h-20 w-20 overflow-hidden rounded-[20px] bg-white/50;
+  @apply h-20 w-20 overflow-hidden rounded-[20px] border border-white/60 bg-white/40;
 }
 
 .event-card__footer {
@@ -195,7 +180,7 @@
 
 /* Shown in place of an event image when the source had none; the tone color is set inline */
 .event-image__fallback {
-  @apply h-full w-full items-center justify-center;
+  @apply h-full w-full items-center justify-center overflow-hidden;
 }
 
 .event-detail__section {
@@ -222,7 +207,12 @@
 
 /* Swipeable card */
 .swipe-card__archive {
-  @apply absolute bottom-0 right-0 top-0 items-center justify-center overflow-hidden rounded-[30px] bg-red-500;
+  @apply absolute bottom-0 right-0 top-0 items-center justify-center overflow-hidden rounded-[30px] bg-[#ffb8cd];
+}
+
+/* Mirror of the archive panel, uncovered when an archived card is swiped right to pin it again. */
+.swipe-card__repin {
+  @apply absolute bottom-0 left-0 top-0 items-center justify-center overflow-hidden rounded-[30px] bg-[#a8e6b8];
 }
 
 /* Swipe backdrop */
@@ -232,7 +222,7 @@
 
 /* Discover screen */
 .discover-screen {
-  @apply flex-1 bg-black;
+  @apply flex-1 bg-[#121214];
 }
 
 .discover-screen__overlay {
@@ -264,7 +254,7 @@
 
 /* Search results: a black page over the map, under the search bar */
 .search-results {
-  @apply absolute inset-0 bg-black;
+  @apply absolute inset-0 bg-[#121214];
 }
 
 .search-results__content {
@@ -273,6 +263,10 @@
 
 .search-results__item {
   @apply mb-4;
+}
+
+.search-results__more {
+  @apply items-center py-4;
 }
 
 .search-results__hint {
@@ -301,29 +295,50 @@
   @apply mt-8;
 }
 
+.pinned-group__toggle {
+  @apply flex-row items-center px-2;
+}
+
 .pinned-group__title {
-  @apply px-2 text-lg font-bold text-neutral-400;
+  @apply shrink text-lg font-bold text-neutral-400;
+}
+
+.pinned-group__count {
+  @apply ml-2 text-base font-semibold text-neutral-600;
+}
+
+.pinned-group__chevron {
+  @apply ml-auto;
+}
+
+/* A small grey pill, centered under the list, so it stays out of the way */
+.pinned-clear {
+  @apply mt-10 min-h-10 items-center justify-center self-center rounded-full bg-[#2c2c2e] px-5 py-2 active:opacity-60;
+}
+
+.pinned-clear__label {
+  @apply text-center text-sm font-semibold text-neutral-300;
 }
 
 /* Settings screen */
 .settings-screen {
-  @apply flex-1 bg-black;
+  @apply flex-1 bg-[#121214];
 }
 
 .settings-screen__sign-out {
-  @apply mt-6 h-14 items-center justify-center rounded-2xl bg-[#222324] active:opacity-60;
+  @apply mt-6 min-h-14 items-center justify-center rounded-2xl bg-[#222324] px-4 py-3 active:opacity-60;
 }
 
 .settings-screen__admin {
-  @apply mt-3 h-14 items-center justify-center rounded-2xl bg-[#222324] active:opacity-60;
+  @apply mt-3 min-h-14 items-center justify-center rounded-2xl bg-[#222324] px-4 py-3 active:opacity-60;
 }
 
 .settings-screen__admin-label {
-  @apply text-base font-semibold text-neutral-300;
+  @apply text-center text-base font-semibold text-neutral-300;
 }
 
 .settings-screen__sign-out-label {
-  @apply text-base font-semibold text-red-400;
+  @apply text-center text-base font-semibold text-red-400;
 }
 
 .settings-section {
@@ -364,7 +379,7 @@
 }
 
 .profile-card__avatar {
-  @apply h-12 w-12 items-center justify-center rounded-full bg-violet-500;
+  @apply h-12 w-12 items-center justify-center overflow-hidden rounded-full;
 }
 
 .profile-card__initial {
@@ -402,7 +417,7 @@
 }
 
 .floating-tab-bar__badge {
-  @apply absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#1d1d1d] bg-red-500;
+  @apply absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#1d1d1d] bg-[#ffb8cd];
 }
 
 .floating-tab-bar__label {
@@ -465,7 +480,9 @@
 }
 
 .edit-modal__save {
-  @apply mt-6 h-12 items-center justify-center w-60 self-center rounded-full bg-violet-500;
+  /* One size for every label it shows ("Save Changes", "Select a suggested address"), wide enough that the longest fits
+     on one line. Pixels, since NativeWind's 14px rem would shrink a w-* class. Never wider than the sheet. */
+  @apply mt-6 min-h-[52px] w-[300px] max-w-full items-center justify-center self-center overflow-hidden rounded-full px-6 py-3;
 }
 
 .edit-modal__save--disabled {
@@ -473,7 +490,7 @@
 }
 
 .edit-modal__save-label {
-  @apply text-base font-semibold text-white;
+  @apply text-center text-base font-semibold text-white;
 }
 
 /* Admin modal (testing only) */
@@ -486,7 +503,7 @@
 }
 
 .admin-modal__initial {
-  @apply text-sm font-bold text-white;
+  @apply text-sm font-bold text-neutral-900;
 }
 
 .admin-modal__info {
@@ -502,7 +519,7 @@
 }
 
 .admin-modal__delete--confirm {
-  @apply bg-red-500 px-4;
+  @apply bg-[#ff1f8a] px-4;
 }
 
 .admin-modal__delete-label {
@@ -520,11 +537,11 @@
 }
 
 .interest-chip {
-  @apply rounded-full bg-[#2c2c2e] px-5 py-3 active:opacity-60;
+  @apply overflow-hidden rounded-full bg-[#2c2c2e] px-5 py-3 active:opacity-60;
 }
 
 .interest-chip--selected {
-  @apply bg-violet-500;
+  @apply bg-[#9edcdf];
 }
 
 .interest-chip__label {
@@ -551,7 +568,7 @@
 }
 
 .interest-chip--add {
-  @apply border border-dashed border-violet-500 bg-transparent;
+  @apply border border-dashed border-[#b8f0e0] bg-transparent;
 }
 
 .interest-chips__empty {
@@ -564,7 +581,9 @@
 }
 
 .editable-field__body {
-  @apply min-h-14 flex-row items-center pr-4;
+  /* The row, not the text, takes the padding, so a wrapped value grows the whole row and pushes the ones below down.
+     One line still fits the 56px minimum, centered. */
+  @apply min-h-14 flex-row items-center py-4 pr-4;
 }
 
 .editable-field__body--divider {
@@ -577,21 +596,10 @@
 }
 
 .editable-field__input {
-  /* No line height and the row's full height: on iOS any lineHeight shifts typed text off center (the placeholder stays centered), while the native single-line field centers its text in the box. */
-  @apply ml-10 mr-3 h-14 flex-1 py-0 text-right text-[16px] text-neutral-400;
-}
-
-.editable-field__input--multiline {
-  /* Only as tall as its text: a multiline input top-aligns its text and placeholder inside its own box, so the box hugs
-     them and the row centers it like the label and icon. A fixed line height is safe here: the iOS centering shift
-     noted above only affects single-line inputs. */
-  @apply h-auto py-0 leading-[20px];
-}
-
-.editable-field__body--multiline {
-  /* The row, not the text, takes the padding, so a wrapped value grows the whole row and pushes the ones below down.
-     One line still fits the 56px minimum, centered. */
-  @apply py-4;
+  /* Multiline so long values wrap. Only as tall as its text: a multiline input top-aligns its text and placeholder inside
+     its own box, so the box hugs them and the row centers it like the label and icon. A fixed line height is safe here:
+     the iOS lineHeight centering shift only affects single-line inputs. */
+  @apply ml-10 mr-3 flex-1 py-0 text-right text-[16px] leading-[20px] text-neutral-400;
 }
 
 /* Distance slider */
@@ -608,7 +616,7 @@
 }
 
 .distance-slider__value {
-  @apply text-base font-semibold text-violet-500;
+  @apply text-base font-semibold text-[#b8f0e0];
 }
 
 /* Tall enough for a comfortable touch target; the track and thumb sit centred inside it. */
@@ -621,7 +629,7 @@
 }
 
 .distance-slider__fill {
-  @apply h-full rounded-full bg-violet-500;
+  @apply h-full overflow-hidden rounded-full;
 }
 
 .distance-slider__thumb {
@@ -664,6 +672,16 @@
 
 .day-picker__label {
   @apply text-base font-medium text-white;
+}
+
+/* A day that would overlap another timeslot. */
+.day-picker__label--disabled {
+  @apply text-white/25;
+}
+
+/* A selected day that overlaps another timeslot (its hours changed after the day was picked). */
+.day-picker__day--conflict {
+  @apply bg-[#7a2e2e];
 }
 
 /* Time range picker */
@@ -723,11 +741,6 @@
   @apply mt-3 h-[200px];
 }
 
-/* The space the hidden Add button took, so the sheet doesn't shrink while the wheel is open. */
-.time-range__wheel-space--raised {
-  @apply h-[240px];
-}
-
 .time-range__wheel-space--auto {
   @apply mt-3;
 }
@@ -738,11 +751,7 @@
 
 /* The band behind the middle row of every wheel, like the iOS time picker. */
 .time-range__highlight {
-  @apply absolute left-2 right-2 top-[80px] h-10 rounded-lg bg-white/10;
-}
-
-.time-range__native {
-  @apply flex-1 items-center justify-center;
+  @apply absolute left-2 right-2 top-[80px] h-[40px] rounded-lg bg-white/10;
 }
 
 .time-range__column {
@@ -753,8 +762,9 @@
   @apply flex-1;
 }
 
+/* Fixed px, not h-10: NativeWind renders rem at 14px on native, which would make rows 35px and drift off ITEM_HEIGHT (40) in TimeWheel.tsx. */
 .time-wheel__row {
-  @apply h-10 items-center justify-center;
+  @apply h-[40px] items-center justify-center;
 }
 
 .time-wheel__row--start {
@@ -779,7 +789,7 @@
 }
 
 .city-suggestion--selected {
-  @apply bg-violet-500;
+  @apply bg-[#9edcdf];
 }
 
 .city-suggestion__body {
@@ -791,7 +801,7 @@
 }
 
 .city-suggestion__body--divider-selected {
-  @apply border-violet-500;
+  @apply border-[#9edcdf];
 }
 
 .city-suggestion__body--divider-hidden {
@@ -807,12 +817,12 @@
 }
 
 .city-suggestion__detail--selected {
-  @apply text-white;
+  @apply text-[#0e2a2e]/70;
 }
 
 /* Sign in */
 .auth-screen {
-  @apply flex-1 bg-black;
+  @apply flex-1 bg-[#121214];
 }
 
 /* Grows to fill the screen so the form sits in the middle, and scrolls once the keyboard shrinks the space. */
@@ -839,20 +849,49 @@
 }
 
 .auth-screen__button {
-  @apply mt-4 h-14 items-center justify-center rounded-full bg-violet-500 active:opacity-80;
+  @apply mt-4 min-h-14 items-center justify-center overflow-hidden rounded-full px-6 py-3 active:opacity-80;
 }
 
 .auth-screen__button--disabled {
   @apply bg-[#3a3a3c];
 }
 
+/* The sign-in code: centered, with the typed digits spaced out so they're easy to check. React Native applies letter spacing to the placeholder too, so the spacing is only added once there's a digit. */
+.auth-screen__input--code {
+  @apply text-center text-[22px];
+}
+
+.auth-screen__input--code-filled {
+  @apply tracking-[6px];
+}
+
+.auth-screen__error {
+  @apply mt-3 text-center text-[15px] text-red-400;
+}
+
+.auth-screen__links {
+  @apply mt-5 flex-row items-center justify-between px-2;
+}
+
+.auth-screen__link {
+  @apply active:opacity-60;
+}
+
+.auth-screen__link-label {
+  @apply text-[15px] font-medium text-violet-400;
+}
+
+.auth-screen__link-label--muted {
+  @apply text-neutral-500;
+}
+
 .auth-screen__button-label {
-  @apply text-base font-semibold text-white;
+  @apply text-center text-base font-semibold text-white;
 }
 
 /* Preferences quiz */
 .quiz-screen {
-  @apply flex-1 bg-black px-5;
+  @apply flex-1 bg-[#121214] px-5;
 }
 
 .quiz-screen__column {
@@ -868,7 +907,7 @@
 }
 
 .quiz-screen__back-label {
-  @apply text-base font-medium text-violet-400;
+  @apply text-base font-medium text-[#b8f0e0];
 }
 
 .quiz-screen__count {
@@ -880,7 +919,7 @@
 }
 
 .quiz-screen__button {
-  @apply mt-4 h-14 items-center justify-center rounded-full bg-violet-500 active:opacity-80;
+  @apply mt-4 min-h-14 items-center justify-center overflow-hidden rounded-full px-6 py-3 active:opacity-80;
 }
 
 .quiz-screen__button--disabled {
@@ -888,7 +927,7 @@
 }
 
 .quiz-screen__button-label {
-  @apply text-base font-semibold text-white;
+  @apply text-center text-base font-semibold text-white;
 }
 
 .quiz-progress {
@@ -896,9 +935,11 @@
 }
 
 .quiz-progress__bar {
-  @apply h-1.5 flex-1 rounded-full bg-[#2c2c2e];
+  @apply h-1.5 flex-1 overflow-hidden rounded-full bg-[#2c2c2e];
 }
 
-.quiz-progress__bar--done {
-  @apply bg-violet-500;
+/* Text on the pastel accent (buttons, selected chips, avatars). Dark, since white doesn't read on pastels. Kept last so
+   it overrides the text-white of the label classes it's paired with. */
+.accent-label {
+  @apply text-[#0e2a2e];
 }

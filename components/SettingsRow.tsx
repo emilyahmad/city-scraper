@@ -14,7 +14,7 @@ export function SettingsRow({ item, isLast, onPress }: SettingsRowProps) {
   return (
     <Pressable className="settings-row" onPress={onPress}>
       <View className={`settings-row__icon ${item.iconBg}`}>
-        <Image source={item.icon} tintColor="#ffffff" contentFit="contain" style={{ width: 18, height: 18 }} />
+        <Image source={item.icon} tintColor="#262626" contentFit="contain" style={{ width: 18, height: 18 }} />
       </View>
       <View className={isLast ? 'settings-row__body' : 'settings-row__body settings-row__body--divider'}>
         <Text className="settings-row__label">{item.label}</Text>

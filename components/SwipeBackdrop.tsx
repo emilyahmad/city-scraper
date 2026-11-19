@@ -6,8 +6,8 @@ type SwipeBackdropProps = {
   progress: SharedValue<number>;
 };
 
-const PIN_COLORS = ['rgba(34, 197, 94, 0)', 'rgba(34, 197, 94, 0.6)'] as const;
-const ARCHIVE_COLORS = ['rgba(239, 68, 68, 0)', 'rgba(239, 68, 68, 0.6)'] as const;
+const PIN_COLORS = ['rgba(168, 230, 184, 0)', 'rgba(168, 230, 184, 0.55)'] as const;
+const ARCHIVE_COLORS = ['rgba(255, 184, 205, 0)', 'rgba(255, 184, 205, 0.55)'] as const;
 
 // Colour wash over the map that grows from the bottom edge while a card is dragged.
 export function SwipeBackdrop({ progress }: SwipeBackdropProps) {

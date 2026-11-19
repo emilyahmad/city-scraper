@@ -41,10 +41,11 @@ type TicketmasterPage = { _embedded?: { events: TicketmasterEvent[] }; page: { t
 // The API wants UTC without milliseconds, e.g. 2026-10-26T00:00:00Z
 const apiDate = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-function startOf({ dates }: TicketmasterEvent) {
+// `timeZone` is the city's, for events that don't name their own
+function startOf({ dates }: TicketmasterEvent, timeZone: string) {
   if (dates.start.dateTime) return dates.start.dateTime;
   // Some events only list a local date and time
-  if (dates.start.localDate) return zonedToIso(dates.start.localDate, dates.start.localTime ?? '19:00', dates.timezone ?? 'America/New_York');
+  if (dates.start.localDate) return zonedToIso(dates.start.localDate, dates.start.localTime ?? '19:00', dates.timezone ?? timeZone);
   return null;
 }
 
@@ -74,7 +75,7 @@ function toRawEvent(event: TicketmasterEvent, startAt: string): RawEvent {
   };
 }
 
-export const fetchTicketmaster: Scraper = async ({ latitude, longitude, radiusMiles, interests, from, to }) => {
+export const fetchTicketmaster: Scraper = async ({ city, latitude, longitude, radiusMiles, interests, from, to }) => {
   // Server-only secret: no EXPO_PUBLIC_ prefix, so it's never bundled into the app
   const apiKey = process.env.TICKETMASTER_API_KEY;
   if (!apiKey) throw new Error('TICKETMASTER_API_KEY is not set');
@@ -98,7 +99,7 @@ export const fetchTicketmaster: Scraper = async ({ latitude, longitude, radiusMi
       if (keyword) params.set('keyword', keyword);
       const data = await fetchJson<TicketmasterPage>(`${API}?${params}`);
       for (const event of data._embedded?.events ?? []) {
-        const startAt = startOf(event);
+        const startAt = startOf(event, city.timeZone);
         if (startAt && event.dates.status?.code !== 'cancelled') events.push(toRawEvent(event, startAt));
       }
       if (page + 1 >= data.page.totalPages) break;

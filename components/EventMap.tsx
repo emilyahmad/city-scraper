@@ -3,12 +3,15 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker, type Region } from 'react-native-maps';
 
-import { TONE_COLORS } from '@/constants/tones';
+import { TONE_COLORS, eventTone } from '@/constants/tones';
+import type { Coordinates } from '@/lib/cities';
 import type { EventItem } from '@/types/events';
 
 type EventMapProps = {
   events: EventItem[];
   activeId?: string;
+  // Where the user is looking for events. The map goes there when there's no active event to center on.
+  center?: Coordinates | null;
   // Bump to re-center on the active event after the user has panned away
   recenterKey?: number;
   // false once the user drags or zooms away from the active event, true when the map returns to it
@@ -19,6 +22,7 @@ type EventMapProps = {
   onInteract?: () => void;
 };
 
+// Until the feed says where the user is
 const NYC_REGION = {
   latitude: 40.7413,
   longitude: -73.9906,
@@ -66,14 +70,14 @@ const EventPin = memo(function EventPin({ event, isActive, onPress }: EventPinPr
       onPress={() => onPress(event, isActive)}>
       <View
         className={isActive ? 'event-pin event-pin--active' : 'event-pin'}
-        style={{ backgroundColor: TONE_COLORS[event.tone] }}>
-        <Ionicons name={event.icon} size={isActive ? 20 : 16} color="#ffffff" />
+        style={{ backgroundColor: TONE_COLORS[eventTone(event)] }}>
+        <Ionicons name={event.icon} size={isActive ? 20 : 16} color="#262626" />
       </View>
     </Marker>
   );
 });
 
-export function EventMap({ events, activeId, recenterKey = 0, onCenteredChange, onSelect, onInteract }:EventMapProps) {
+export function EventMap({ events, activeId, center, recenterKey = 0, onCenteredChange, onSelect, onInteract }: EventMapProps) {
   const mapRef = useRef<MapView>(null);
   const regionRef = useRef<Region>(NYC_REGION);
   // Set when a pin is tapped, so centering on it keeps the user's current zoom
@@ -98,6 +102,12 @@ export function EventMap({ events, activeId, recenterKey = 0, onCenteredChange, 
     },
     [onCenteredChange],
   );
+
+  // With no event to show (e.g. nothing matches yet in a new city), at least show the right city
+  useEffect(() => {
+    if (active || !center) return;
+    mapRef.current?.animateToRegion({ ...center, latitudeDelta: NYC_REGION.latitudeDelta, longitudeDelta: NYC_REGION.longitudeDelta }, 500);
+  }, [active, center]);
 
   useEffect(() => {
     if (!active) return;

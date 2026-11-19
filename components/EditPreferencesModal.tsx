@@ -27,6 +27,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { AccentGradient } from "@/components/AccentGradient";
 import { AboutFields } from "@/components/AboutFields";
 import { DayPicker } from "@/components/DayPicker";
 import { DistanceSlider } from "@/components/DistanceSlider";
@@ -41,7 +42,11 @@ import { useKeyboardHeight } from "@/hooks/useKeyboardHeight";
 import { usePressScale } from "@/hooks/usePressScale";
 import { PREFERENCE_FORMS } from "@/data/preferences";
 import { aboutError } from "@/lib/audience";
-import { hasEmptySlotDays } from "@/lib/times";
+import {
+  blockedDays,
+  hasEmptySlotDays,
+  hasOverlappingSlots,
+} from "@/lib/times";
 import { usePreferencesStore } from "@/store/preferences";
 import type { PreferenceFormId, PreferenceValues } from "@/types/preferences";
 
@@ -267,11 +272,17 @@ function EditPreferencesSheet({
   const needsDays =
     formId === "availability" &&
     (!draft.days.trim() || hasEmptySlotDays(draft.times));
+  // Overlapping slots only block saving: closing discards the draft, which leaves the saved slots.
+  const slotsOverlap =
+    formId === "availability" &&
+    !needsDays &&
+    hasOverlappingSlots(draft.days, draft.times);
   // Age and gender are required, but closing is allowed: users who onboarded before they existed can leave them blank.
   const aboutBlocker = formId === "about" ? aboutError(draft) : null;
   const saveDisabled =
     needsInterests ||
     needsDays ||
+    slotsOverlap ||
     locationInvalid ||
     addressInvalid ||
     aboutBlocker !== null;
@@ -285,6 +296,11 @@ function EditPreferencesSheet({
   // Availability can outgrow the sheet once slots are added, so it scrolls; the offset also tells the swipe-to-close when it is scrolled.
   const availabilityRef = useRef<ComponentRef<typeof AnimatedScrollView>>(null);
   const availabilityHeight = useRef(0);
+  // Only scrolls when the slots outgrow the sheet, so a short form stays put instead of bouncing.
+  const [availabilityFits, setAvailabilityFits] = useState({
+    frame: 0,
+    content: 0,
+  });
   const scrollY = useSharedValue(0);
   const onAvailabilityScroll = useAnimatedScrollHandler((event) => {
     scrollY.set(event.contentOffset.y);
@@ -358,20 +374,29 @@ function EditPreferencesSheet({
         onPress={handleSave}
         {...savePress}
       >
-        <Text className="edit-modal__save-label">
+        {!saveDisabled && <AccentGradient />}
+        <Text
+          className={
+            saveDisabled
+              ? "edit-modal__save-label"
+              : "edit-modal__save-label accent-label"
+          }
+        >
           {aboutBlocker
             ? aboutBlocker
             : needsInterests
               ? "No interests selected"
               : needsDays
                 ? "No time selected"
-                : needsLocation
-                  ? "No location selected"
-                  : locationInvalid
-                    ? "Select a suggested city"
-                    : addressInvalid
-                      ? "Select a suggested address"
-                      : "Save Changes"}
+                : slotsOverlap
+                  ? "Timeslots overlap"
+                  : needsLocation
+                    ? "No location selected"
+                    : locationInvalid
+                      ? "Select a suggested city"
+                      : addressInvalid
+                        ? "Select a suggested address"
+                        : "Save Changes"}
         </Text>
       </Pressable>
     </Animated.View>
@@ -434,6 +459,11 @@ function EditPreferencesSheet({
               showsVerticalScrollIndicator={false}
               scrollEventThrottle={16}
               onScroll={onAvailabilityScroll}
+              scrollEnabled={availabilityFits.content > availabilityFits.frame}
+              onLayout={(event) => {
+                const frame = event.nativeEvent.layout.height;
+                setAvailabilityFits((current) => ({ ...current, frame }));
+              }}
               // A new timeslot lands below the fold, so follow the content as it grows.
               onContentSizeChange={(_, contentHeight) => {
                 if (
@@ -442,11 +472,16 @@ function EditPreferencesSheet({
                 )
                   availabilityRef.current?.scrollToEnd({ animated: true });
                 availabilityHeight.current = contentHeight;
+                setAvailabilityFits((current) => ({
+                  ...current,
+                  content: contentHeight,
+                }));
               }}
             >
               <>
                 <DayPicker
                   value={draft.days}
+                  disabled={blockedDays(draft.days, draft.times, 0)}
                   onChange={(days) =>
                     setDraft((current) => ({ ...current, days }))
                   }
@@ -472,8 +507,6 @@ function EditPreferencesSheet({
                   field={field}
                   value={draft[field.key]}
                   isLast={index === fields.length - 1}
-                  // Long addresses wrap, growing the row
-                  multiline={field.key === "address"}
                   onChange={(value) => {
                     if (field.key === "location") {
                       addressSearch.markCityEdited();

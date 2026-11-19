@@ -1,8 +1,12 @@
-import { extractWindowJson, fetchJson, fetchText, mapLimited, stripHtml, zonedToIso } from '@/lib/scrapers/http';
+import type { City } from '@/lib/cities';
+import { extractWindowJson, fetchJson, fetchText, HttpError, mapLimited, stripHtml, zonedToIso } from '@/lib/scrapers/http';
 import type { RawEvent, Scraper } from '@/lib/scrapers/types';
 
-// Eventbrite's NYC search pages, e.g. /d/ny--new-york/running/. One generic page plus one per interest.
-const SEARCH_PAGE = 'https://www.eventbrite.com/d/ny--new-york';
+// Eventbrite's city search pages, e.g. /d/ny--new-york/running/ or /d/france--paris/events/. One generic page plus one per
+// interest. Outside the US a city's page is "<country>--<city>"; US pages use the state's code instead, which the geocoder
+// doesn't give, so New York is the only US city covered (see `eventbriteCovers` in index.ts).
+const SITE = 'https://www.eventbrite.com/d';
+const NEW_YORK_PAGE = 'ny--new-york';
 const MAX_INTEREST_PAGES = 5;
 const API = 'https://www.eventbriteapi.com/v3';
 // The API allows 1,000 calls an hour per token, and results are cached for 30 minutes
@@ -61,14 +65,23 @@ function toRawEvent(event: EventbriteEvent): RawEvent {
   };
 }
 
-const slugFor = (interest: string) =>
-  interest
+// "Île-de-France" → "ile-de-france"
+const slugFor = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-async function fetchPage(path: string) {
-  const data = extractWindowJson<ServerData>(await fetchText(`${SEARCH_PAGE}/${path}/`), '__SERVER_DATA__');
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+
+// The city's page, e.g. "france--paris" or "egypt--new-cairo". Also the cache key, since the events depend on it.
+export const eventbritePlace = (city: City) =>
+  city.countryCode === 'US' ? NEW_YORK_PAGE : `${slugFor(countryNames.of(city.countryCode) ?? city.countryCode)}--${slugFor(city.name)}`;
+
+async function fetchPage(place: string, path: string) {
+  const data = extractWindowJson<ServerData>(await fetchText(`${SITE}/${place}/${path}/`), '__SERVER_DATA__');
   if (!data) throw new Error('Eventbrite page no longer has __SERVER_DATA__');
   return data.search_data?.events.results ?? (data.buckets ?? []).flatMap((bucket) => bucket.events ?? []);
 }
@@ -93,13 +106,18 @@ async function addPrices(events: RawEvent[]) {
   return events;
 }
 
-export const fetchEventbrite: Scraper = async ({ interests }) => {
-  const paths = ['events', ...interests.slice(0, MAX_INTEREST_PAGES).map(slugFor)];
-  const pages = await Promise.allSettled(paths.map(fetchPage));
-  const found = pages.flatMap((page) => (page.status === 'fulfilled' ? page.value : []));
-  // Every page failing means the scraper is broken, not that there are no events
-  if (found.length === 0 && pages.every((page) => page.status === 'rejected')) throw (pages[0] as PromiseRejectedResult).reason;
-
+export const fetchEventbrite: Scraper = async ({ city, interests }) => {
+  const place = eventbritePlace(city);
+  // Eventbrite has no page for some cities (e.g. "egypt--cairo", though "egypt--new-cairo" exists), which just means
+  // there's nothing to find there
+  const general = await fetchPage(place, 'events').catch((error: unknown) => {
+    if (error instanceof HttpError && error.status === 404) return null;
+    throw error;
+  });
+  if (!general) return [];
+  const paths = interests.slice(0, MAX_INTEREST_PAGES).map(slugFor);
+  const pages = await Promise.allSettled(paths.map((path) => fetchPage(place, path)));
+  const found = [...general, ...pages.flatMap((page) => (page.status === 'fulfilled' ? page.value : []))];
   // Interest pages overlap, so drop repeats before asking the API about each one
   const unique = [...new Map(found.map((event) => [event.id, event])).values()];
   return addPrices(unique.filter((event) => !event.is_online_event && !event.is_cancelled).map(toRawEvent));

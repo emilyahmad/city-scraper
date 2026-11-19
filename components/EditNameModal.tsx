@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 
+import { AccentGradient } from "@/components/AccentGradient";
 import { EditableField } from "@/components/EditableField";
 import { SheetModal } from "@/components/SheetModal";
 import { images } from "@/constants/images";
@@ -86,7 +87,8 @@ function EditNameSheet({ onClose }: { onClose: () => void }) {
           onPress={handleSave}
           {...pressHandlers}
         >
-          <Text className="edit-modal__save-label">
+          {!empty && <AccentGradient />}
+          <Text className={empty ? "edit-modal__save-label" : "edit-modal__save-label accent-label"}>
             {empty ? "Enter a name" : "Save Changes"}
           </Text>
         </Pressable>

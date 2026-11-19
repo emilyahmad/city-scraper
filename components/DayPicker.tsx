@@ -9,17 +9,24 @@ import { DAYS } from "@/data/preferences";
 type DayPickerProps = {
   value: string;
   onChange: (value: string) => void;
+  // Days that can't be added (they'd overlap another timeslot). One that is already selected stays removable and is
+  // marked as a conflict, e.g. after the slot's hours changed.
+  disabled?: string[];
 };
 
 // Matches the p-1 padding of .day-picker, so touches can be mapped onto the day buttons.
 const PADDING = 4;
 
 // Days are stored as a comma-separated string, always in week order (e.g. "Fri, Sat, Sun").
-export function DayPicker({ value, onChange }: DayPickerProps) {
+export function DayPicker({ value, onChange, disabled = [] }: DayPickerProps) {
   const selected = value.split(",").map((day) => day.trim());
 
   const emit = (days: string[]) => {
-    const next = DAYS.filter((item) => days.includes(item)).join(", ");
+    const next = DAYS.filter(
+      (item) =>
+        days.includes(item) &&
+        (selected.includes(item) || !disabled.includes(item)),
+    ).join(", ");
     if (next !== value) onChange(next);
   };
 
@@ -91,16 +98,31 @@ export function DayPicker({ value, onChange }: DayPickerProps) {
           if (isSelected && !joinsPrev) classes.push("day-picker__day--start");
           if (isSelected && !joinsNext) classes.push("day-picker__day--end");
           if (joinsPrev) classes.push("day-picker__day--joins-prev");
+          const isBlocked = disabled.includes(day);
+          if (isBlocked && isSelected)
+            classes.push("day-picker__day--conflict");
 
           return (
             <Pressable
               key={day}
               className={classes.join(" ")}
               onPress={() => toggle(day)}
+              disabled={isBlocked && !isSelected}
               accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
+              accessibilityState={{
+                selected: isSelected,
+                disabled: isBlocked && !isSelected,
+              }}
             >
-              <Text className="day-picker__label">{day}</Text>
+              <Text
+                className={
+                  isBlocked && !isSelected
+                    ? "day-picker__label day-picker__label--disabled"
+                    : "day-picker__label"
+                }
+              >
+                {day}
+              </Text>
             </Pressable>
           );
         })}

@@ -4,13 +4,23 @@ const TIMEOUT_MS = 10_000;
 const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
+// Keeps the status, so a scraper can tell "this city has no page" (404) from a broken request
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    host: string,
+  ) {
+    super(`${status} from ${host}`);
+  }
+}
+
 async function request(url: string, accept: string, init: RequestInit = {}) {
   const response = await fetch(url, {
     ...init,
     headers: { 'User-Agent': BROWSER_USER_AGENT, Accept: accept, 'Accept-Language': 'en-US,en;q=0.9', ...init.headers },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error(`${response.status} from ${new URL(url).host}`);
+  if (!response.ok) throw new HttpError(response.status, new URL(url).host);
   return response;
 }
 
