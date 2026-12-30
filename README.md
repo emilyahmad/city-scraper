@@ -1,5 +1,6 @@
-# City Scraper
-
+<img src="screenshots/readme-logo.png" width=100% alt="Part of failing the cooking sequence">
+<br>
+<br>
 Event exploration and management tool. Scrapes event-hosting websites like Luma, EventBrite, and Ticketmaster's public APIs to suggest events for users based on their inputted location, availability throughout the week, location, and range of commutable distance.
 
 Try it yourself, clone the repo and run
